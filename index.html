@@ -7091,9 +7091,10 @@
       const ward = (wardEl && wardEl.tagName === 'SELECT') ? wardEl.value : ''; // HC text view has no ward filter
       const members = (memberStatusData.members || []).filter(m => {
         if (ward && m.ward !== ward) return false;
-        if (q && String(m.name).toLowerCase().indexOf(q) === -1) return false;
+        if (q && String(m.name).toLowerCase().indexOf(q) === -1 && !_msReleasesMatching(m, q).length) return false;
         return true;
       });
+      _msSearchQ = q;
       if (q) {
         // Search mode: one combined list so canceled members are visible too.
         renderMemberStatusList(members, []);
@@ -7103,6 +7104,14 @@
         renderMemberStatusList(active, canceled);
       }
       mtLoadVisible();   // fill the open card's track (cached ones draw at once)
+    }
+
+    // A person released as part of someone else's calling has no card of their own: the search
+    // also looks at who each calling releases, and the card says why it matched (2026-11-29).
+    let _msSearchQ = '';
+    function _msReleasesMatching(m, q) {
+      if (!q) return [];
+      return (m.callings || []).map(c => String(c.alsoReleases || '')).filter(n => n && n.toLowerCase().indexOf(q) !== -1);
     }
 
     let _msOpenKey = null; // name|ward of the currently-expanded card (survives re-renders)
@@ -7121,6 +7130,7 @@
           <div>
             <div class="ms-card-name">${escapeHtmlDisplay(m.name)}</div>
             <div class="ms-card-sub">${escapeHtmlDisplay(m.ward)}</div>
+            ${_msReleasesMatching(m, _msSearchQ).length ? `<div class="ms-card-sub" style="color:#7a4a00;">This calling releases <strong>${_msReleasesMatching(m, _msSearchQ).map(escapeHtmlDisplay).join(', ')}</strong> — the release steps are inside</div>` : ''}
           </div>
           <div class="ms-tags">${tags}</div>
         </div>
@@ -7338,6 +7348,7 @@
       callings.forEach(c => {
         html += '<div class="ms-track-title">📋 ' + escapeHtmlDisplay(c.calling || 'Calling') +
                 ' (' + escapeHtmlDisplay(c.action || '') + ')' +
+                (c.alsoReleases ? ' <span class="ms-card-sub">· also releases ' + escapeHtmlDisplay(c.alsoReleases) + '</span>' : '') +
                 (c.status && c.status.toLowerCase() !== 'standard' && c.status !== ''
                   ? ' — <span class="status-badge ' + escapeHtmlDisplay(c.status.toLowerCase()) + '">' + escapeHtmlDisplay(c.status) + '</span>' : '') +
                 '</div>';
@@ -7462,10 +7473,19 @@
       const when = st.at ? (st.approx ? '≈ ' : '') + _mtWhen(st.at) : '';
       const meta = st.state === 'done' || st.state === 'declined' || st.state === 'opposed'
         ? [st.who, when].filter(Boolean).join(' · ') : '';
-      const assigned = (st.assignedTo && st.assignedTo.length) || (st.task && st.task.assignees && st.task.assignees.length)
-        ? 'assigned to ' + (st.assignedTo && st.assignedTo.length ? st.assignedTo : st.task.assignees).join(', ')
-          + (st.assignedAt ? ' · ' + _mtWhen(st.assignedAt) : '') : '';
+      // Who had the task. On a "choose who…" step this sits beside the choice itself, and both
+      // used to read "assigned to" ("Assigned to Pres. Smith · assigned to Bro. Horne, Bro. Wai") —
+      // one is who was chosen, the other is whose job the choosing was (2026-11-29).
+      const finished = st.state === 'done' || st.state === 'skipped' || st.state === 'declined';
+      const taskPeople = (st.assignedTo && st.assignedTo.length) ? st.assignedTo : (st.task && st.task.assignees) || [];
+      const assigned = taskPeople.length
+        ? (finished ? 'this task was given to ' : 'waiting on ') + taskPeople.join(', ')
+          + (st.assignedAt ? (finished ? ' on ' : ' since ') + _mtWhen(st.assignedAt) : '') : '';
       const pendingWho = assigned;
+      if (st.assign && st.detail) {
+        const chosen = /^Assigned to\s+(.+)$/i.exec(String(st.detail));
+        if (chosen) st = Object.assign({}, st, { detail: 'Chose ' + chosen[1] + (st.assign.kind === 'extend' ? ' to extend it' : ' to set them apart') });
+      }
       let html = `<div class="mt-step mt-s-${st.state}"><span class="mt-ico">${icon}</span><div class="mt-body">
         <div class="mt-line"><span class="mt-lbl">${esc(st.label)}</span>${meta ? '<span class="mt-meta">' + esc(meta) + '</span>' : ''}</div>`;
       const sub = [st.onBehalfOf ? 'on behalf of ' + st.onBehalfOf : '', st.detail, pendingWho, st.note].filter(Boolean);
