@@ -627,6 +627,33 @@
   </div>
 
   <script>
+    // ── Database-down test switch (2026-11-29) ────────────────────────────────────────────────
+    // Adding ?dbdown=1 to the address makes THIS TAB behave as if the database cannot be reached:
+    // every request to it fails the way a network failure does, so the fallback to Apps Script can
+    // be tried without browser developer tools. It lasts until the tab is closed or ?dbdown=0 is
+    // opened, shows a red bar the whole time, and changes nothing for anyone else.
+    (function () {
+      try {
+        var m = /[?&]dbdown=([01])/.exec(location.search);
+        if (m) { if (m[1] === '1') sessionStorage.setItem('dbdownTest', '1'); else sessionStorage.removeItem('dbdownTest'); }
+        if (sessionStorage.getItem('dbdownTest') !== '1') return;
+        var realFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+          var url = String((input && input.url) || input || '');
+          if (/^https:\/\/[^\/]*\.supabase\.co\//.test(url)) return Promise.reject(new TypeError('Failed to fetch (database-down test)'));
+          return realFetch(input, init);
+        };
+        document.addEventListener('DOMContentLoaded', function () {
+          var bar = document.createElement('div');
+          bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#b3261e;color:#fff;font:600 13px system-ui,sans-serif;padding:8px 12px;text-align:center';
+          bar.textContent = 'TEST: the database is blocked in this tab. ';
+          var end = document.createElement('a');
+          end.textContent = 'End the test'; end.href = '#'; end.style.cssText = 'color:#fff;text-decoration:underline';
+          end.onclick = function (e) { e.preventDefault(); sessionStorage.removeItem('dbdownTest'); history.replaceState(null, '', location.pathname + location.search.replace(/([?&])dbdown=[01]&?/, '$1').replace(/[?&]$/, '') + location.hash); location.reload(); };
+          bar.appendChild(end); document.body.appendChild(bar);
+        });
+      } catch (e) {}
+    })();
     // Configuration
     const API_URL = 'https://script.google.com/macros/s/AKfycbz-8U9EqHl8nvJOypAvg0Q09Y6W6pShuJfvoaJda22LUqYPDZRRSytKZ4go5HERiyhr/exec';
     // Per-user link code (lk). Users added after the link freeze must send it with every Apps
