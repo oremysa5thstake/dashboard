@@ -925,6 +925,14 @@
     }
 
     // Try ALL storage methods for iOS compatibility
+    // Admin Tools: reload this tab acting as if the database cannot be reached (see the switch at
+    // the top of this script). No address editing — a hand-edited address broke the sign-in link.
+    function startDbDownTest() {
+      if (!confirm('Reload this tab with the database blocked?\n\nOnly this tab is affected. A red bar shows while the test is on — click "End the test" in it when you are done.')) return;
+      try { sessionStorage.setItem('dbdownTest', '1'); } catch (e) {}
+      location.reload();
+    }
+
     function saveUserId(uid) {
       try {
         localStorage.setItem('stakeTasksUserId', uid);
@@ -993,10 +1001,13 @@
       // Get userId from URL - check both query params AND hash fragment
       const urlParams = new URLSearchParams(window.location.search);
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
-      userId = urlParams.get('userId') || hashParams.get('userId');
+      // Only the id / the code itself: an address edited by hand ("…&lk=abc?dbdown=1") once put the
+      // extra text inside the link code, and the backend rightly refused it (2026-11-29).
+      const cleanParam = v => String(v || '').split(/[?#&\s]/)[0];
+      userId = cleanParam(urlParams.get('userId') || hashParams.get('userId')) || null;
       // The link code travels with the id and is remembered per user, like the id itself.
       {
-        const lkFromUrl = urlParams.get('lk') || hashParams.get('lk') || '';
+        const lkFromUrl = cleanParam(urlParams.get('lk') || hashParams.get('lk'));
         try {
           if (userId && lkFromUrl) localStorage.setItem('dashLinkCode:' + userId, lkFromUrl);
         } catch (e) {}
@@ -1019,9 +1030,10 @@
         }
       } else {
         // If not in URL, try to get from any storage type (PWA home screen launch)
-        userId = loadUserId();
+        userId = cleanParam(loadUserId()) || null;
+        if (userId) saveUserId(userId);          // heals an id stored with extra text on the end
         console.log('Retrieved userId from storage:', userId);
-        try { if (userId) window.__linkCode = localStorage.getItem('dashLinkCode:' + userId) || ''; } catch (e) {}
+        try { if (userId) window.__linkCode = cleanParam(localStorage.getItem('dashLinkCode:' + userId)); } catch (e) {}
         // If we got it from storage, add it to the URL hash
         if (userId && !window.location.hash.includes('userId')) {
           window.history.replaceState(null, '', `#userId=${userId}` + (window.__linkCode ? `&lk=${window.__linkCode}` : ''));
@@ -5486,6 +5498,7 @@
       tools += '<button class="btn btn-secondary" onclick="runAvailabilityAllWards()">📣 Availability Check — All Wards (early)</button>';
       // (Text HCs with Pending Approvals moved to the bottom of Approval / Sustaining Status.)
       tools += '<button class="btn btn-secondary" onclick="openPerfModal()">⏱️ Performance Log</button>';
+      tools += '<button class="btn btn-secondary" onclick="startDbDownTest()">🧪 Test: block the database in this tab</button>';
       tools += '</div>';
 
       // ── Scheduled scripts, surfaced here only so they can be run early ──
@@ -5825,6 +5838,7 @@
           '<ul>' +
           '<li><b>🔄 Update from Sheet:</b> Runs Calling Approvals + Priesthood Ordinations processors, then cross-checks every open action item against its source-sheet cell. If the sheet shows the work as already done (e.g. a high councilor filled the ordination details directly), the action item is auto-completed with a "Sheet reconciler" note. Also runs hourly on its own.</li>' +
           '<li><b>Generate Stake Business Doc:</b> Builds the stake-conference business document.</li>' +
+          '<li><b>🧪 Test: block the database in this tab:</b> Reloads this tab acting as if the database cannot be reached, to check the dashboard still works from the slower backup route. A red bar shows while it is on; click <b>End the test</b> in it to finish. Nobody else is affected.</li>' +
           '<li><b>📢 Manual Notification Blast:</b> Forces queued notifications to send right now.</li>' +
           '<li><b>Open (View as User):</b> Opens the selected user\'s dashboard in a full-screen overlay <em>inside</em> this PWA — close it with the ✕ Close button at top. Actions you take are submitted as that user.</li>' +
           '<li><b>🔗 Share Link:</b> Shares a direct link to that user\'s dashboard. On iOS the native share sheet opens (Messages, Mail, etc.); on browsers without share support it falls back to copying the link to your clipboard.</li>' +
