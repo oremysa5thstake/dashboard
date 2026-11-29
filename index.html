@@ -4026,7 +4026,11 @@
         // Held callings proceed through approvals/extending normally; they're just kept out of
         // Stake Business (col AM = HOLD). "Release Hold" clears it so it schedules when ready.
         const kindArg = item.kind === 'ordination' ? ", 'ordination'" : '';
-        const actions = isHeld
+        // A high councilor sees his own ward's paused items here (0189) to keep them in mind —
+        // resuming is for the presidency, clerks and secretaries.
+        const actions = !actorCanReassign()
+          ? '<span class="item-meta">On pause — the stake presidency or clerks will resume it when it is ready.</span>'
+          : isHeld
           ? `<button class="btn btn-success" onclick="handleReleaseHold('${ts}', this)">▶️ Release Hold</button>`
           : `<button class="btn btn-success" onclick="setCallingStatus('${ts}', '', this${kindArg})">▶️ Resume</button>`
             + (isPaused ? `<button class="btn btn-danger" onclick="setCallingStatus('${ts}', 'canceled', this${kindArg})">❌ Cancel Permanently</button>` : '');
@@ -5753,6 +5757,7 @@
         body: '<p>Callings that are <b>Paused</b> or <b>Canceled</b> (Col S) or <b>Held</b> for Stake Business (Col AM = HOLD), and priesthood ordinations that are paused or canceled. Visible only to the stake presidency, stake clerks and executive secretaries. Collapsed by default; the header shows how many are paused so nobody is forgotten.</p>' +
           '<ul>' +
           '<li><b>🕒 How long, 📝 why:</b> each paused or canceled item shows when it was stopped, by whom, and the reason if one was given. The reason is seen only here. High councilors do not see paused or canceled items, except their own ward\'s ward-level ones in Member Status.</li>' +
+          '<li><b>High councilors</b> see only their own ward\'s paused ward-level items here, without the reason, so they stay in mind. Only the stake presidency, clerks and secretaries can resume them.</li>' +
           '<li><b>Pausing an ordination:</b> open the person in Member Status and use <b>⏸️ Pause</b> under the ordination. Its tasks are set aside (not closed) and return when you resume.</li>' +
           '<li><b>▶️ Resume:</b> Sets a paused/canceled row back to <b>Standard</b>. Downstream processing picks back up.</li>' +
           '<li><b>❌ Cancel Permanently:</b> Only shown on paused rows. Moves the row from Paused to Canceled.</li>' +
