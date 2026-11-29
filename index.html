@@ -8204,15 +8204,15 @@
           const canChange = actorCanReassign() && !isMarked && it.k && !it.t;
           const sp = (currentData && currentData.stakePresidency) || [], hcs = (currentData && currentData.highCouncilors) || [];
           const opt = x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`;
-          const changer = canChange ? ` <a href="#" style="font-weight:400;font-size:12px;" onclick="event.preventDefault();this.nextElementSibling.style.display='inline-flex';this.style.display='none';">✏️ Change</a>
+          const changer = canChange ? ` <a href="#" style="font-weight:400;font-size:12px;" onclick="event.preventDefault();this.nextElementSibling.style.display='inline-flex';this.style.display='none';">↻ Reassign</a>
             <span style="display:none;gap:4px;align-items:center;margin-left:4px;">
               <select class="form-input" style="font-size:12px;padding:2px 4px;height:auto;width:auto;max-width:190px;">
-                <option value="">Who sets apart?</option>${it.h ? '<option value="__default">↩︎ Back to the usual assignment</option>' : ''}
+                <option value="">Who sets apart?</option>${it.h ? '<option value="__default">↩︎ Back to ' + (it.o ? escapeHtml(it.o) : 'the usual assignment') + '</option>' : ''}
                 <optgroup label="Stake Presidency">${sp.map(opt).join('')}</optgroup><optgroup label="High Council">${hcs.map(opt).join('')}</optgroup>
               </select>
               <button class="btn btn-primary btn-sm" style="padding:2px 10px;font-size:12px;" onclick="planSettingApart(${Number(it.k)}, this)">Save</button>
             </span>` : '';
-          const tail = it.t ? ' <span style="font-weight:400;">(task already created)</span>' : (it.h ? ' <span style="font-weight:400;">(chosen by hand)</span>' : '');
+          const tail = it.t ? ' <span style="font-weight:400;">(task already created)</span>' : (it.h ? ' <span style="font-weight:400;">(reassigned' + (it.o ? ' from ' + escapeHtmlDisplay(it.o) : '') + ')</span>' : '');
           setApartLine = `<div class="item-meta" style="margin-top:2px;${mine ? 'font-weight:600;' : ''}">🙏 Setting apart after sustaining: ${who}${tail}${changer}</div>`;
         }
         const releaseBadge = isRelease ? ' <span class="badge badge-warning" style="color:#333;">Release</span>' : '';
