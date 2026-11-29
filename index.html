@@ -8115,9 +8115,20 @@
               <button class="btn btn-warning btn-sm" style="color:#333;" onclick="handleSustainingMark('${item.actionId}', ${it.i}, false, this)">✗ Not ${verbPast}</button>
             </div>`;
         const stakeBadge = String(it.where || '').toLowerCase() === 'stake' ? ' <span class="badge badge-info">Stake</span>' : '';
+        // Who is expected to set them apart once sustained (it.sa, from fillSustainingReportSetters).
+        // Only a heads-up: the setting-apart task itself still appears after the sustaining is confirmed.
+        let setApartLine = '';
+        if (Array.isArray(it.sa) && !(isMarked && !it.s)) {
+          const mine = it.sa.some(p => p && p[0] === userId);
+          const who = it.sa.length
+            ? it.sa.map(p => (p[0] === userId ? 'you' : escapeHtmlDisplay(p[1] || ''))).sort((a, b) => (a === 'you' ? -1 : b === 'you' ? 1 : 0)).join(' or ')
+            : 'to be assigned by the stake presidency';
+          setApartLine = `<div class="item-meta" style="margin-top:2px;${mine ? 'font-weight:600;' : ''}">🙏 Setting apart after sustaining: ${who}</div>`;
+        }
         const releaseBadge = isRelease ? ' <span class="badge badge-warning" style="color:#333;">Release</span>' : '';
         body += `<div style="border-top:1px solid #eee;padding:8px 0;">
           <div><strong>${escapeHtmlDisplay(it.m || '')}</strong> — ${escapeHtmlDisplay(it.c || '')} (${escapeHtmlDisplay(it.w || '')})${releaseBadge}${stakeBadge}</div>
+          ${setApartLine}
           ${markedLabel ? `<div style="margin-top:4px;">${markedLabel}</div>` : ''}
           ${buttons}
         </div>`;
@@ -9767,11 +9778,11 @@
         assignedToNames: hcName,
         sustainingReportWard: DEMO_WARD, sustainingReportDocUrl: DEMO_DOC_URL,
         sustainingReportItems: [
-          { i: 1, m: DEMO_CAST.porter, c: 'Elders Quorum Second Counselor', w: DEMO_WARD, where: 'Ward', a: 'Sustain', s: s.sus[1] },
+          { i: 1, m: DEMO_CAST.porter, c: 'Elders Quorum Second Counselor', w: DEMO_WARD, where: 'Ward', a: 'Sustain', s: s.sus[1], sa: [['DEMO_HC', hcName]] },
           { i: 2, m: DEMO_CAST.marcus, c: 'Elders Quorum Second Counselor', w: DEMO_WARD, where: 'Ward', a: 'Release', s: s.sus[2] },
-          { i: 3, m: DEMO_CAST.sadie, c: 'Stake Relief Society Secretary', w: '24th Ward', where: 'Stake', a: 'Sustain', s: s.sus[3] },
-          { i: 4, m: DEMO_CAST.tanner, c: 'High Councilor', w: '32nd Ward', where: 'Stake', a: 'Sustain & Ordain', s: s.sus[4] },
-          { i: 5, m: DEMO_CAST.emmett, c: 'Stake Institute Representative', w: DEMO_WARD, where: 'Stake', a: 'Sustain', s: s.sus[5] },
+          { i: 3, m: DEMO_CAST.sadie, c: 'Stake Relief Society Secretary', w: '24th Ward', where: 'Stake', a: 'Sustain', s: s.sus[3], sa: [[(mine('sp') ? userId : 'DEMO_SP'), DEMO_SP[0]], ['DEMO_HC', hcName]] },
+          { i: 4, m: DEMO_CAST.tanner, c: 'High Councilor', w: '32nd Ward', where: 'Stake', a: 'Sustain & Ordain', s: s.sus[4], sa: [[(mine('sp') ? userId : 'DEMO_SP'), DEMO_SP[0]]] },
+          { i: 5, m: DEMO_CAST.emmett, c: 'Stake Institute Representative', w: DEMO_WARD, where: 'Stake', a: 'Sustain', s: s.sus[5], sa: [] },
           { i: 6, m: DEMO_CAST.desmond, c: 'Ward Clerk', w: DEMO_WARD, where: 'Ward', a: 'Release', s: s.sus[6] },
           { i: 7, m: DEMO_CAST.dallin, c: 'Ordination to Elder', w: DEMO_WARD, where: 'Ward', a: 'Sustain', s: s.sus[7] }
         ]
@@ -9921,11 +9932,11 @@
           sustainingReportWard: DEMO_WARD,
           sustainingReportDocUrl: DEMO_DOC_URL,
           sustainingReportItems: [
-            { i: 1, m: DEMO_CAST.porter, c: 'Elders Quorum Second Counselor', w: DEMO_WARD, where: 'Ward', a: 'Sustain', s: s.sus[1] },
+            { i: 1, m: DEMO_CAST.porter, c: 'Elders Quorum Second Counselor', w: DEMO_WARD, where: 'Ward', a: 'Sustain', s: s.sus[1], sa: [[userId, 'you']] },
             { i: 2, m: DEMO_CAST.marcus, c: 'Elders Quorum Second Counselor', w: DEMO_WARD, where: 'Ward', a: 'Release', s: s.sus[2] },
-            { i: 3, m: DEMO_CAST.sadie, c: 'Stake Relief Society Secretary', w: '24th Ward', where: 'Stake', a: 'Sustain', s: s.sus[3] },
-            { i: 4, m: DEMO_CAST.tanner, c: 'High Councilor', w: '32nd Ward', where: 'Stake', a: 'Sustain & Ordain', s: s.sus[4] },
-            { i: 5, m: DEMO_CAST.emmett, c: 'Stake Institute Representative', w: DEMO_WARD, where: 'Stake', a: 'Sustain', s: s.sus[5] },
+            { i: 3, m: DEMO_CAST.sadie, c: 'Stake Relief Society Secretary', w: '24th Ward', where: 'Stake', a: 'Sustain', s: s.sus[3], sa: [['DEMO_SP', DEMO_SP[0]], [userId, 'you']] },
+            { i: 4, m: DEMO_CAST.tanner, c: 'High Councilor', w: '32nd Ward', where: 'Stake', a: 'Sustain & Ordain', s: s.sus[4], sa: [['DEMO_SP', DEMO_SP[0]]] },
+            { i: 5, m: DEMO_CAST.emmett, c: 'Stake Institute Representative', w: DEMO_WARD, where: 'Stake', a: 'Sustain', s: s.sus[5], sa: [] },
             { i: 6, m: DEMO_CAST.desmond, c: 'Ward Clerk', w: DEMO_WARD, where: 'Ward', a: 'Release', s: s.sus[6] },
             { i: 7, m: DEMO_CAST.dallin, c: 'Ordination to Elder', w: DEMO_WARD, where: 'Ward', a: 'Sustain', s: s.sus[7] }
           ]
