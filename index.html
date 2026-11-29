@@ -1324,7 +1324,7 @@
       'saveOrdinationDate', 'markOrdinationLcrRecorded', 'markCertificatePrinted',
       'markCertificateSigned', 'markCertificateDelivered', 'recordSettingApartDone',
       // task management
-      'markNameTagOrdered', 'setCallingPriority', 'setMemberStatusField', 'saveSetting',
+      'markNameTagOrdered', 'setCallingPriority', 'setOrdinationStatus', 'setMemberStatusField', 'saveSetting',
       'addAwayPeriod', 'removeAwayPeriod', 'reassign', 'createTask',
       // Stake Callings roster task (2026-10-14) — the form validates first; see saveRosterEntry()
       'saveRosterEntry', 'clearRosterRow', 'oouSendDone'
@@ -1909,7 +1909,7 @@
     // Four ways out (2026-11-22): ask the high councilor now, plan it for the next Sunday, pick any
     // later Sunday, or hold it — the calling carries on (extending, accepting) with no Sunday
     // committed, and is put on stake business once someone picks one. A held calling is listed
-    // under Paused / Held / Canceled Callings, where "▶️ Release Hold" puts it back on the next available Sunday.
+    // under Paused / Held / Canceled, where "▶️ Release Hold" puts it back on the next available Sunday.
     function sbRiskButtons(it, withAsk) {
       const ref = escapeHtml(it.ref);
       return `<button class="btn btn-secondary btn-sm" onclick="sbPlanNextWeek('${ref}','${it.next}','${escapeHtml(it.nextLabel)}',this)">📅 Plan for ${escapeHtmlDisplay(it.nextLabel)}</button>`
@@ -1963,7 +1963,7 @@
     async function sbRiskHold(ref, member, btn) {
       if (!confirm(member + ' will carry on (extending, accepting) without a Sunday for the sustaining or release.\n\n'
           + 'They will NOT be put on stake business until someone picks a Sunday or taps '
-          + '"Release Hold" under Paused / Held / Canceled Callings.')) return;
+          + '"Release Hold" under Paused / Held / Canceled.')) return;
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       try {
         const r = await performAction('sbSetScheduled', { timestamp: ref, date: 'HOLD' });
@@ -3997,11 +3997,21 @@
       return html;
     }
 
+    // "today", "3 days ago", "2 weeks ago", "4 months ago"
+    function _agoText(iso) {
+      const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+      if (isNaN(days)) return '';
+      if (days < 1) return 'today';
+      if (days < 14) return days + (days === 1 ? ' day ago' : ' days ago');
+      if (days < 60) return Math.floor(days / 7) + ' weeks ago';
+      return Math.floor(days / 30) + ' months ago';
+    }
+
     function renderPausedCanceledSection(items) {
       // Default collapsed — clerks open it when they want to manage paused/canceled
       // callings. Each row shows ward + status + a Resume button. Paused rows
       // additionally offer "Cancel Permanently" since that's a common follow-up.
-      let html = '<div class="section"><div class="section-header" onclick="toggleSection(\'pausedCanceled\')"><div class="section-title">⏸️ Paused / Held / Canceled Callings</div><div class="section-meta">' + helpBtn('pausedCanceled') + '<span class="section-count">' + items.length + '</span><span class="chevron">▼</span></div></div>';
+      let html = '<div class="section"><div class="section-header" onclick="toggleSection(\'pausedCanceled\')"><div class="section-title">⏸️ Paused / Held / Canceled</div><div class="section-meta">' + helpBtn('pausedCanceled') + (items.filter(i => String(i.status).toLowerCase() === 'paused').length ? '<span class="status-badge paused" style="margin-right:6px;">' + items.filter(i => String(i.status).toLowerCase() === 'paused').length + ' paused</span>' : '') + '<span class="section-count">' + items.length + '</span><span class="chevron">▼</span></div></div>';
       html += '<div class="section-content" id="section-pausedCanceled"><div class="section-inner">';
 
       items.forEach(item => {
@@ -4015,13 +4025,20 @@
         const displayMember = item.memberName || (item.action === 'Released' ? item.releasedMember : '') || '(no member)';
         // Held callings proceed through approvals/extending normally; they're just kept out of
         // Stake Business (col AM = HOLD). "Release Hold" clears it so it schedules when ready.
+        const kindArg = item.kind === 'ordination' ? ", 'ordination'" : '';
         const actions = isHeld
           ? `<button class="btn btn-success" onclick="handleReleaseHold('${ts}', this)">▶️ Release Hold</button>`
-          : `<button class="btn btn-success" onclick="setCallingStatus('${ts}', '', this)">▶️ Resume</button>`
-            + (isPaused ? `<button class="btn btn-danger" onclick="setCallingStatus('${ts}', 'canceled', this)">❌ Cancel Permanently</button>` : '');
+          : `<button class="btn btn-success" onclick="setCallingStatus('${ts}', '', this${kindArg})">▶️ Resume</button>`
+            + (isPaused ? `<button class="btn btn-danger" onclick="setCallingStatus('${ts}', 'canceled', this${kindArg})">❌ Cancel Permanently</button>` : '');
+        // How long, by whom, and why (0187). A pause noticed from a sheet edit has an approximate time.
+        const sinceBits = [];
+        if (!isHeld && item.since) sinceBits.push((isPaused ? 'Paused ' : 'Canceled ') + (item.sinceApprox && _agoText(item.since) !== 'today' ? 'about ' : '') + _agoText(item.since) + (item.by ? ' by ' + escapeHtmlDisplay(item.by) : ''));
+        const sinceLine = sinceBits.length ? '<div class="item-meta">🕒 ' + sinceBits.join('') + '</div>' : '';
+        const reasonLine = !isHeld && item.reason ? '<div class="item-meta" style="color:#555;">📝 ' + escapeHtmlDisplay(item.reason) + '</div>' : '';
         html += `<div class="item" id="paused-${escapeHtmlDisplay(item.timestamp)}">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(displayMember)} — ${escapeHtmlDisplay(item.calling || '(no calling)')}</div></div>
           ${wardActionLine ? '<div class="item-meta">' + wardActionLine + ' &bull; <span class="status-badge ' + s + '">' + statusIcon + ' ' + statusLabel + '</span></div>' : ''}
+          ${sinceLine}${reasonLine}
           ${isHeld && item.heldWith ? '<div class="item-meta" style="color:#8a6d00;">🔗 ' + escapeHtmlDisplay(item.heldWith) + '</div>' : ''}
           ${isHeld ? '<div class="item-meta" style="color:#8a6d00;">Approvals and extending proceed as normal — this is only held out of Stake Business. Release the hold, or set a date in column AM.</div>' : ''}
           <div class="item-actions">${actions}</div>
@@ -5732,9 +5749,11 @@
           '</ul>'
       },
       pausedCanceled: {
-        title: 'Paused / Held / Canceled Callings',
-        body: '<p>Calling Approvals rows that are <b>Paused</b> or <b>Canceled</b> (Col S), or <b>Held</b> for Stake Business (Col AM = HOLD). Visible to stake clerks, executive secretaries, and Stake Presidency. Collapsed by default.</p>' +
+        title: 'Paused / Held / Canceled',
+        body: '<p>Callings that are <b>Paused</b> or <b>Canceled</b> (Col S) or <b>Held</b> for Stake Business (Col AM = HOLD), and priesthood ordinations that are paused or canceled. Visible only to the stake presidency, stake clerks and executive secretaries. Collapsed by default; the header shows how many are paused so nobody is forgotten.</p>' +
           '<ul>' +
+          '<li><b>🕒 How long, 📝 why:</b> each paused or canceled item shows when it was stopped, by whom, and the reason if one was given. The reason is seen only here. High councilors do not see paused or canceled items, except their own ward\'s ward-level ones in Member Status.</li>' +
+          '<li><b>Pausing an ordination:</b> open the person in Member Status and use <b>⏸️ Pause</b> under the ordination. Its tasks are set aside (not closed) and return when you resume.</li>' +
           '<li><b>▶️ Resume:</b> Sets a paused/canceled row back to <b>Standard</b>. Downstream processing picks back up.</li>' +
           '<li><b>❌ Cancel Permanently:</b> Only shown on paused rows. Moves the row from Paused to Canceled.</li>' +
           '<li><b>🔒 Held:</b> Put <b>HOLD</b> in Col AM to keep a calling OUT of Stake Business while approvals and extending proceed as normal. <b>▶️ Release Hold</b> clears it (or set a date in Col AM) so it schedules when ready. Holding a calling also holds any separate release request linked to it — that card shows 🔗 and why; each hold is released on its own.</li>' +
@@ -7356,7 +7375,17 @@
       });
 
       ordinations.forEach(o => {
-        html += '<div class="ms-track-title">🙏 Ordination: ' + escapeHtmlDisplay(o.office || '') + '</div>';
+        const oSt = String(o.status || '').toLowerCase(), oTs = String(o.timestamp || '').replace(/'/g, "\\'");
+        html += '<div class="ms-track-title">🙏 Ordination: ' + escapeHtmlDisplay(o.office || '') +
+                (oSt === 'paused' || oSt === 'canceled' ? ' — <span class="status-badge ' + oSt + '">' + (oSt === 'paused' ? 'Paused' : 'Canceled') + '</span>' : '') + '</div>';
+        // Pause / cancel / resume — clerks, secretaries, presidency. (o.status is absent in the demos.)
+        if (o.status !== undefined && actorCanReassign()) {
+          html += '<div class="calling-controls">' + (oSt === 'paused' || oSt === 'canceled'
+            ? '<button class="btn-cc" onclick="setCallingStatus(\'' + oTs + '\', \'\', this, \'ordination\')">▶️ Resume</button>'
+              + (oSt === 'paused' ? '<button class="btn-cc danger" onclick="setCallingStatus(\'' + oTs + '\', \'canceled\', this, \'ordination\')">❌ Cancel</button>' : '')
+            : '<span class="label">Ordination controls:</span><button class="btn-cc" onclick="setCallingStatus(\'' + oTs + '\', \'paused\', this, \'ordination\')">⏸️ Pause</button>'
+              + '<button class="btn-cc danger" onclick="setCallingStatus(\'' + oTs + '\', \'canceled\', this, \'ordination\')">❌ Cancel</button>') + '</div>';
+        }
         const meta = [];
         if (o.submittedDate) meta.push('Submitted ' + escapeHtmlDisplay(o.submittedDate));
         if (o.interview) {
@@ -7753,27 +7782,37 @@
       return html;
     }
 
-    async function setCallingStatus(referenceId, newStatus, btn) {
-      // Confirm before canceling — pause/resume are reversible enough to not need a prompt.
-      if (newStatus === 'canceled') {
-        if (!confirm('Cancel this calling? It will stop all pending follow-ups (extending, sustaining, setting apart, etc.) until you resume it.')) {
-          return;
-        }
-      }
+    // Pausing or canceling asks for an optional reason. It is kept with the pause (database
+    // status_notes), shown only in Paused / Held / Canceled — which the stake presidency, clerks and
+    // secretaries see — and never written to the sheet's Comments, which every approver reads.
+    function askStatusReason(newStatus, what) {
+      if (newStatus !== 'paused' && newStatus !== 'canceled') return '';
+      const verb = newStatus === 'paused' ? 'Pause' : 'Cancel';
+      return prompt(verb + ' this ' + what + '?\n\n'
+        + (newStatus === 'canceled' ? 'All of its pending follow-ups stop until someone resumes it.\n\n' : 'Its tasks are set aside until someone resumes it.\n\n')
+        + 'Reason (optional). Only the stake presidency, clerks and secretaries can see it:', '');
+    }
+    async function setCallingStatus(referenceId, newStatus, btn, kind) {
+      const isOrd = kind === 'ordination', what = isOrd ? 'ordination' : 'calling', What = isOrd ? 'Ordination' : 'Calling';
+      const reason = askStatusReason(newStatus, what);
+      if (reason === null) return;                      // pressed Cancel in the box
       const originalText = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       setSyncing(true);
       try {
-        await performAction('setCallingPriority', {
+        const res = await performAction(isOrd ? 'setOrdinationStatus' : 'setCallingPriority', {
           referenceId: referenceId,
           status: newStatus,
+          reason: reason,
           actorUserId: getActorUserId()
         });
-        const msg = newStatus === '' ? 'Calling resumed'
-                  : newStatus === 'paused' ? 'Calling paused'
-                  : newStatus === 'canceled' ? 'Calling canceled'
-                  : 'Calling updated';
-        showToast(msg, 'success');
+        const msg = newStatus === '' ? What + ' resumed'
+                  : newStatus === 'paused' ? What + ' paused'
+                  : newStatus === 'canceled' ? What + ' canceled'
+                  : What + ' updated';
+        showToast(msg + (res && res.onAgenda ? ' — it is on the stake business agenda: remove that line on the Stake Business sheet' : ''), res && res.onAgenda ? 'warning' : 'success');
+        // Member Status is where an ordination is paused from: redraw it once the change has synced.
+        if (isOrd && memberStatusData && document.getElementById('msSearch')) { try { reloadMemberStatus(Date.now()); } catch (e) {} }
         scheduleSilentRefresh(500); // refresh quickly so badges / item filtering update
       } catch (e) {
         if (btn) { btn.disabled = false; btn.textContent = originalText; }
