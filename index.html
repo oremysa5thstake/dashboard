@@ -2308,7 +2308,9 @@
 
       // Sheet Views — at the top for the people who use it daily (clerks and secretaries, the same
       // audience it had in Admin Tools). Moved here 2026-10-03 at the stake clerk's request.
-      if (userData && (userData.isClerk || userData.isExecSec)) {
+      // The stake presidency too since 2026-11-30: they change Settings and work the Stake Business
+      // tab there. Other tables are read-only to them (updateGridCell refuses with a message).
+      if (userData && (userData.isClerk || userData.isExecSec || userData.isPresidency)) {
         html += '<div style="margin:0 0 12px;"><button class="btn btn-primary" style="width:100%;" onclick="openSheetViews()">'
               + '📋 Sheet Views <span style="opacity:.75;">· 7 tables, in a new tab</span></button></div>';
       }
@@ -5949,7 +5951,8 @@
           ['🗂️', 'Decide who extends', 'stake callings — yourself, a counselor or a high councilor — in <b>Callings to Schedule/Assign</b>.'],
           ['📞', 'Extend', 'the callings and releases assigned to you (the secretary books the appointment).'],
           ['🙌', 'Set apart', 'the people you extended to, once they are sustained.'],
-          ['📎', 'Keep an eye on everything', 'through CC\'d items and the Approval / Sustaining Status.']
+          ['📎', 'Keep an eye on everything', 'through CC\'d items and the Approval / Sustaining Status.'],
+          ['📋', 'Sheet Views', 'to change the stake\'s <b>Settings</b> or work the Stake Business agenda; the other tables are there to look at.']
         ]
       },
       counselor: {
@@ -5960,7 +5963,8 @@
           ['🗂️', 'Decide who extends', 'stake callings in <b>Callings to Schedule/Assign</b>.'],
           ['📞', 'Extend', 'the callings and releases assigned to you — e.g. a new high councilor.'],
           ['🙌', 'Set apart', 'the people you extended to, once they are sustained.'],
-          ['📎', 'Follow along', 'with CC\'d items you are copied on; acknowledge them when you have seen them.']
+          ['📎', 'Follow along', 'with CC\'d items you are copied on; acknowledge them when you have seen them.'],
+          ['📋', 'Sheet Views', 'to change the stake\'s <b>Settings</b> or work the Stake Business agenda; the other tables are there to look at.']
         ]
       },
       clerk: {
