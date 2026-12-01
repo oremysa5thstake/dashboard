@@ -656,6 +656,18 @@
     })();
     // Configuration
     const API_URL = 'https://script.google.com/macros/s/AKfycbz-8U9EqHl8nvJOypAvg0Q09Y6W6pShuJfvoaJda22LUqYPDZRRSytKZ4go5HERiyhr/exec';
+
+    // The day high councilors are asked about stake business (Settings → "Ask high councilors
+    // about stake business on", 2026-11-30). Text that used to say "Thursday" calls askDay().
+    // Last known value from this browser first, then refreshed in the background from the public
+    // getWorkflowSettings route; Thursday if neither is available.
+    let _sbAskDay = (function () { try { return localStorage.getItem('sbAskDay') || ''; } catch (e) { return ''; } })();
+    function askDay() { return /^(Tuesday|Wednesday|Thursday|Friday|Saturday)$/.test(_sbAskDay) ? _sbAskDay : 'Thursday'; }
+    setTimeout(function () {
+      fetch(API_URL + '?action=getWorkflowSettings').then(r => r.json()).then(d => {
+        if (d && d.success && d.sbAskDay) { _sbAskDay = String(d.sbAskDay); try { localStorage.setItem('sbAskDay', _sbAskDay); } catch (e) {} }
+      }).catch(() => {});
+    }, 4000);
     // Per-user link code (lk). Users added after the link freeze must send it with every Apps
     // Script request (SlackAndMisc.js _linkOk). Added here, once, to every request to API_URL —
     // there are ~20 call sites built different ways, and missing one would break that feature
@@ -5112,7 +5124,7 @@
       _assignmentsData = d;
       const rows = d.rows || [];
       const anyShuffled = rows.some(r => r.shuffled);
-      let h = '<div class="item-meta" style="margin-bottom:10px;">Conducting assignments for <b>' + escapeHtmlDisplay(d.sunday) + '</b>. Edit a name to change who is asked on Thursday.</div>';
+      let h = '<div class="item-meta" style="margin-bottom:10px;">Conducting assignments for <b>' + escapeHtmlDisplay(d.sunday) + '</b>. Edit a name to change who is asked on ' + askDay() + '.</div>';
 
       if (anyShuffled) {
         h += '<div class="item" style="border-left:3px solid #856404;">'
@@ -5299,7 +5311,7 @@
     }
 
     // ── My out-of-town dates ────────────────────────────────────
-    // Anyone who might be asked to conduct can record dates they'll be gone; the Thursday
+    // Anyone who might be asked to conduct can record dates they'll be gone; the ask-day
     // availability check then skips them and asks the ward's backup instead.
     let _awayLoaded = false;
 
@@ -5620,14 +5632,14 @@
       },
       extend: {
         title: 'Callings & Releases to Extend',
-        body: '<p>Callings or releases assigned to you to extend to a member. After reporting this calling as \"Accepted\", the member will be added to stake business, and corresponding high councilors will be asked their availability to conduct stake business in the corresponding wards. (Stake business availabilty checks are only sent Thursday through Sunday.) Selecting a date doesn\'t create any events on any calendar. It simply notates it on this task.</p>' +
+        get body() { return '<p>Callings or releases assigned to you to extend to a member. After reporting this calling as \"Accepted\", the member will be added to stake business, and corresponding high councilors will be asked their availability to conduct stake business in the corresponding wards. (Stake business availability checks are only sent ' + askDay() + ' through Sunday.) Selecting a date doesn\'t create any events on any calendar. It simply notates it on this task.</p>' +
           '<ul>' +
           '<li><b>📅 Appointment Scheduled:</b> Pick a date/time once you\'ve scheduled the meeting.</li>' +
           '<li><b>✓ Accepted / ✗ Declined:</b> Record the member\'s response after extending the calling.</li>' +
           '<li><b>✓ Release Extended:</b> Mark the release as extended.</li>' +
           '<li><b>↻ Reassign:</b> Hand this task off to someone else.</li>' +
           '<li><b>📅 Reschedule:</b> Update an existing appointment\'s date/time.</li>' +
-          '</ul>'
+          '</ul>'; }
       },
       appointments: {
         title: 'Appointments to Schedule',
@@ -5738,12 +5750,12 @@
       },
       assignments: {
         title: 'Stake Business Assignments',
-        body: '<p>The conducting assignments sheet, editable here so you don\'t have to open Sheets. Visible to stake clerks, executive secretaries and the Stake Presidency.</p>' +
+        get body() { return '<p>The conducting assignments sheet, editable here so you don\'t have to open Sheets. Visible to stake clerks, executive secretaries and the Stake Presidency.</p>' +
           '<ul>' +
-          '<li><b>Ward HC / Backup HC:</b> Who gets asked on Thursday to conduct that ward\'s stake business. Edit a name and it saves as soon as you tab away.</li>' +
-          '<li><b>(away):</b> That person recorded time off covering this Sunday. The Thursday check skips them and asks the backup instead.</li>' +
+          '<li><b>Ward HC / Backup HC:</b> Who gets asked on ' + askDay() + ' to conduct that ward\'s stake business. Edit a name and it saves as soon as you tab away.</li>' +
+          '<li><b>(away):</b> That person recorded time off covering this Sunday. The ' + askDay() + ' check skips them and asks the backup instead.</li>' +
           '<li><b>↺ Restore standing assignments:</b> Copies the standing Ward HC / Backup HC columns back over the current ones — use after a third-Sunday speaking shuffle.</li>' +
-          '</ul>'
+          '</ul>'; }
       },
       away: {
         title: 'When I\'m Out of Town',
