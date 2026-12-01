@@ -9995,14 +9995,32 @@
 
     // Dispatcher — each role sees its own slice of the one shared scenario.
     function demoBuildData() {
+      let d;
       switch (DEMO_ROLE) {
-        case 'sp':    return demoBuildDataPresidency('sp');
-        case 'spc1':  return demoBuildDataPresidency('spc1');
-        case 'spc2':  return demoBuildDataPresidency('spc2');
-        case 'clerk': return demoBuildDataClerk();
-        case 'sec':   return demoBuildDataSecretary();
-        default:      return demoBuildDataHC();
+        case 'sp':    d = demoBuildDataPresidency('sp'); break;
+        case 'spc1':  d = demoBuildDataPresidency('spc1'); break;
+        case 'spc2':  d = demoBuildDataPresidency('spc2'); break;
+        case 'clerk': d = demoBuildDataClerk(); break;
+        case 'sec':   d = demoBuildDataSecretary(); break;
+        default:      d = demoBuildDataHC();
       }
+      return demoAddPaused(d);
+    }
+
+    // One paused ordination in the demo ward, as the real Paused / Held / Canceled section shows it
+    // (2026-11-30). The presidency, clerks and secretaries see when, by whom and why, with Resume /
+    // Cancel; the ward's own high councilor sees only that it is paused (Settings → "Who sees paused
+    // items", default) — no reason, no name, no buttons (renderPausedCanceledSection, 0189). The demo
+    // high councilor is the 6-7th Ward's own, so he sees it.
+    function demoAddPaused(d) {
+      if (!d) return d;
+      const leader = ['sp', 'spc1', 'spc2', 'clerk', 'sec'].includes(DEMO_ROLE);
+      const since = new Date(Date.now() - 5 * 86400000).toISOString();
+      const item = { kind: 'ordination', timestamp: 'DEMO_PAUSED_1', memberName: 'Caleb Thornbury', calling: 'Ordination to Elder',   // not in the demo's story
+                     ward: DEMO_WARD, action: '', releasedMember: '', status: 'paused', heldWith: '', since: since };
+      if (leader) { item.by = 'Bro. Ledger'; item.reason = 'Taking more time until he feels ready'; }
+      d.pausedCanceledCallings = (d.pausedCanceledCallings || []).concat([item]);
+      return d;
     }
 
     function demoBuildDataHC() {
