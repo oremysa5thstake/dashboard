@@ -2990,17 +2990,40 @@ function filterTasks(all) {
 // setSetting, which validates, writes the Settings sheet and logs an undoable edit.
 let SETTINGS = null;
 
+/**
+ * The page from Postgres (0193 settings_page_for, ~30 ms) — the same groups, values and links as
+ * Apps Script's getSettingsPage, read from the database copy of the Settings sheet. Null when it is
+ * unavailable (no session, the settings list not copied yet, a refusal), and the page then asks
+ * Apps Script, which takes several seconds. A save syncs the sheet before it answers, so a reload
+ * straight after shows the new value.
+ */
+async function settingsFromPostgres() {
+  try {
+    const token = await ensureP2Token();
+    if (!token) return null;
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/ui_payload_live', {
+      method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_kind: 'settings', p_slack_id: USER_ID, p_token: token })
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const p = Array.isArray(rows) && rows[0] ? rows[0].payload : null;
+    return p && p.success && Array.isArray(p.groups) && p.groups.length ? p : null;
+  } catch (e) { return null; }
+}
+
 async function loadSettingsPage(box, t0) {
   try {
     const d = DEMO ? demoRows('settingsPage')
-      : await apiJson(API_URL + '?' + new URLSearchParams({ action: 'settingsPage', userId: USER_ID || '' }).toString());
+      : (await settingsFromPostgres())
+        || await apiJson(API_URL + '?' + new URLSearchParams({ action: 'settingsPage', userId: USER_ID || '' }).toString());
     if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
     SETTINGS = d;
     box.innerHTML = renderSettingsPage(d);
     const n = d.groups.reduce((a, g) => a + g.settings.length, 0);
     counts[tab] = n;
     renderTabs();
-    document.getElementById('meta').textContent = n + ' settings · ' + (Date.now() - t0) + 'ms';
+    document.getElementById('meta').textContent = n + ' settings · ' + (Date.now() - t0) + 'ms' + (d.source === 'db' ? '' : ' · from the sheet');
     filterSettingsPage();
   } catch (e) {
     box.innerHTML = '<p style="padding:16px;color:#b3261e;font-size:13px">Could not load: ' + esc(e.message || e) + '</p>';
