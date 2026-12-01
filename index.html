@@ -662,10 +662,22 @@
     // Last known value from this browser first, then refreshed in the background from the public
     // getWorkflowSettings route; Thursday if neither is available.
     let _sbAskDay = (function () { try { return localStorage.getItem('sbAskDay') || ''; } catch (e) { return ''; } })();
+    // Settings → "Who may reassign who sets someone apart" (2026-11-30). Same rule as the backend's
+    // _canPlanSetApart; the backend enforces it, this only hides a link it would refuse.
+    let _setApartPlanBy = (function () { try { return localStorage.getItem('setApartPlanBy') || ''; } catch (e) { return ''; } })();
+    function canPlanSetApart() {
+      const u = stashedUserData || userData;
+      if (!u || !actorCanReassign()) return false;
+      const v = _setApartPlanBy.toLowerCase();
+      if (v.includes('only')) return !!u.isPresidency;
+      if (v.includes('and clerks') && !v.includes('secretar')) return !!(u.isPresidency || u.isClerk);
+      return true;
+    }
     function askDay() { return /^(Tuesday|Wednesday|Thursday|Friday|Saturday)$/.test(_sbAskDay) ? _sbAskDay : 'Thursday'; }
     setTimeout(function () {
       fetch(API_URL + '?action=getWorkflowSettings').then(r => r.json()).then(d => {
         if (d && d.success && d.sbAskDay) { _sbAskDay = String(d.sbAskDay); try { localStorage.setItem('sbAskDay', _sbAskDay); } catch (e) {} }
+        if (d && d.success && typeof d.setApartPlanBy === 'string') { _setApartPlanBy = d.setApartPlanBy; try { localStorage.setItem('setApartPlanBy', _setApartPlanBy); } catch (e) {} }
       }).catch(() => {});
     }, 4000);
     // Per-user link code (lk). Users added after the link freeze must send it with every Apps
@@ -8222,7 +8234,7 @@
             : 'to be assigned by the stake presidency';
           // The presidency, clerks and secretaries can choose someone else before the sustaining
           // (planSettingApart). Once the real task exists (it.t) it is changed from that task instead.
-          const canChange = actorCanReassign() && !isMarked && it.k && !it.t;
+          const canChange = canPlanSetApart() && !isMarked && it.k && !it.t;
           const sp = (currentData && currentData.stakePresidency) || [], hcs = (currentData && currentData.highCouncilors) || [];
           const opt = x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`;
           const changer = canChange ? ` <a href="#" style="font-weight:400;font-size:12px;" onclick="event.preventDefault();this.nextElementSibling.style.display='inline-flex';this.style.display='none';">↻ Reassign</a>
