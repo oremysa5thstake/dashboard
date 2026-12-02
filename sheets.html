@@ -202,57 +202,79 @@
   .tb-note{font-size:11.5px;color:#888;line-height:1.5;border-top:1px solid #eee;padding-top:8px}
   @media (max-width:820px){ .tb-body{flex-direction:column} .tb-list{border-right:0;border-bottom:1px solid #e2e5e9;max-height:45%} }
   .colwrap{position:relative}
-  /* Settings page (2026-11-30): cards of settings, each with its description and its own control. */
-  .setpage{height:100%;overflow:auto;padding:16px 16px 40px}
+  /* Settings page (2026-11-30; polished 2026-12-02). One teal accent (#1a6159), a 4px spacing grid,
+     four type sizes (15 card title · 14 setting · 13 help · 12 status), three text greys
+     (#1f2328 · #5c6670 · #8a929b). A teal dot marks a setting changed from its default. */
+  .setpage{height:100%;overflow:auto;padding:24px 16px 48px;color:#1f2328}
   .setpage .inner{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-  .setpage .intro{font-size:13px;color:#555;line-height:1.5;margin:0}
-  .setcard{background:#fff;border:1px solid #e2e5e9;border-radius:10px;overflow:hidden}
-  .setcard h2{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#5b6b78;
-    margin:0;padding:12px 16px 10px;border-bottom:1px solid #eef0f2;background:#fafbfc}
-  .setrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;align-items:center;padding:14px 16px;
-    border-bottom:1px solid #f0f2f4}
+  .setpage .intro{font-size:13px;color:#5c6670;line-height:20px;margin:0 0 4px}
+  .setpage .intro b{font-weight:600;color:#1f2328}
+  .setpage .lnk{border:none;background:none;padding:0;font:inherit;font-weight:500;color:#1a6159;
+    text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .setpage .lnk:hover{background:none;color:#124640}
+  .setpage .lnk:focus-visible,.linkrow a:focus-visible,.linkrow .x:focus-visible,.setcard .foot button:focus-visible,
+    .setrow select:focus-visible,.setrow input[type=number]:focus-visible,.setrow textarea:focus-visible
+    {outline:2px solid #1a6159;outline-offset:2px}
+  .setcard{background:#fff;border:1px solid #e2e5e9;border-radius:12px;overflow:hidden}
+  .setcard h2{font-size:15px;line-height:20px;font-weight:600;color:#1f2328;margin:0;padding:16px 20px 12px;
+    border-bottom:1px solid #eef0f2}
+  .setrow{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;padding:16px 20px;
+    border-bottom:1px solid #eef0f2}
   .setrow:last-child{border-bottom:none}
-  .setrow .lbl{font-size:14px;font-weight:600;color:#222;line-height:1.35;text-wrap:balance}
-  .setrow .hlp{grid-column:1;font-size:12.5px;color:#6b7480;line-height:1.5;max-width:62ch}
-  .setrow .ctl{grid-column:2;grid-row:1 / span 2;display:flex;align-items:center;gap:8px;justify-self:end}
-  .setrow.wide{grid-template-columns:minmax(0,1fr)}
   .setrow > *{min-width:0}
-  .setrow.wide .ctl{grid-column:1;grid-row:auto;justify-self:stretch}
-  .setrow .state{font-size:11.5px;color:#8a929b;min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
+  .setrow .lbl{grid-column:1;grid-row:1;align-self:center;font-size:14px;line-height:20px;font-weight:500;text-wrap:balance}
+  .setrow .ctl{grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;justify-self:end;height:20px}  /* the control centres on the name's line, so every name sits 4px above its help */
+  .setrow .state{grid-column:2;grid-row:2;justify-self:end;font-size:12px;line-height:16px;color:#8a929b;font-variant-numeric:tabular-nums}
+  .setrow .state:empty{display:none}
   .setrow .state.ok{color:#1e6b34}.setrow .state.err{color:#b3261e}
-  .setrow .dflt{font-size:11.5px;color:#8a929b;grid-column:1}
-  .setrow select,.setrow input[type=number]{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #ccd1d6;border-radius:6px;background:#fff}
-  .setrow input[type=number]{width:72px;text-align:right;font-variant-numeric:tabular-nums}
-  .setrow .unit{font-size:12.5px;color:#6b7480}
-  .setrow textarea{flex:1;font:inherit;font-size:13px;padding:7px 9px;border:1px solid #ccd1d6;border-radius:6px;width:100%;min-height:58px;resize:vertical}
-  .setrow .ro{font-size:13px;font-weight:600;color:#333}
+  .setrow .hlp{grid-column:1;grid-row:2;font-size:13px;line-height:20px;color:#5c6670;max-width:64ch}
+  .setrow .dflt{grid-column:1;grid-row:3;font-size:12px;line-height:16px;color:#8a929b}
+  .setrow.chg::before{content:'';position:absolute;left:8px;top:23px;width:6px;height:6px;border-radius:50%;background:#1a6159}
+  .setrow.wide{grid-template-columns:minmax(0,1fr)}
+  .setrow.wide > *{grid-column:1;grid-row:auto;justify-self:stretch;height:auto}
+  .setrow.wide .state{justify-self:end}
+  .setrow select,.setrow input[type=number]{font:inherit;font-size:14px;height:32px;padding:0 8px;border:1px solid #ccd1d6;
+    border-radius:8px;background:#fff;color:#1f2328}
+  .setrow input[type=number]{width:64px;text-align:right;font-variant-numeric:tabular-nums}
+  .setrow .unit{font-size:13px;color:#5c6670}
+  .setrow textarea{font:inherit;font-size:14px;line-height:20px;padding:8px;border:1px solid #ccd1d6;border-radius:8px;
+    width:100%;box-sizing:border-box;min-height:60px;resize:vertical;color:#1f2328}
+  .setrow .ro{font-size:14px;font-weight:500;color:#1f2328}
   /* On/off switch: a real checkbox, so keyboard and screen readers get it for free. */
-  .sw{position:relative;display:inline-block;width:42px;height:24px;flex:none}
+  .sw{position:relative;display:inline-block;width:40px;height:24px;flex:none}
   .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
-  .sw span{position:absolute;inset:0;background:#c9ced4;border-radius:999px;transition:background .15s}
+  .sw span{position:absolute;inset:0;background:#c9ced4;border-radius:12px;transition:background-color .15s ease-out}
   .sw span::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;
-    box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+    box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s ease-out}
   .sw input:checked + span{background:#1a6159}
-  .sw input:checked + span::after{transform:translateX(18px)}
+  .sw input:checked + span::after{transform:translateX(16px)}
   .sw input:focus-visible + span{outline:2px solid #1a6159;outline-offset:2px}
   .sw input:disabled{cursor:default}.sw input:disabled + span{opacity:.55}
-  .onoff{font-size:12.5px;font-weight:600;color:#555;min-width:24px}
-  .linkrow{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #f0f2f4;font-size:13.5px}
+  .onoff{order:-1;font-size:13px;color:#5c6670;min-width:24px;text-align:right}
+  .linkrow{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #eef0f2;font-size:13px;line-height:20px}
   .linkrow:last-child{border-bottom:none}
-  .linkrow .ln{font-weight:600;flex:none;max-width:40%}
-  .linkrow a{color:#1a3a6b;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
-  .linkrow .x{border:none;background:none;color:#9aa3ad;font-size:15px;padding:2px 6px}
+  .linkrow .ln{font-weight:500;font-size:14px;flex:none;max-width:40%}
+  .linkrow a{color:#1a6159;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-underline-offset:2px}
+  .linkrow .none{flex:1;color:#8a929b}
+  .linkrow .x{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:none;
+    border-radius:8px;background:none;color:#8a929b;transition:color .15s ease-out,background-color .15s ease-out}
   .linkrow .x:hover{color:#b3261e;background:#fdecea}
-  .setcard .foot{padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid #f0f2f4;background:#fafbfc}
-  .setpage .backup{font-size:12px;color:#6b7480;line-height:1.5}
+  .setpage svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .setcard .foot{padding:12px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;border-top:1px solid #eef0f2;background:#fafbfc}
+  .setcard .foot button{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 8px;border-radius:8px;font-weight:500}
+  .setpage .backup{font-size:12px;color:#8a929b;line-height:16px}
   .setrow[hidden],.linkrow[hidden],.setcard[hidden]{display:none}
   @media (max-width:600px){
     .setrow{grid-template-columns:minmax(0,1fr)}
-    .setrow .ctl{grid-column:1;grid-row:auto;justify-self:start}
+    .setrow > .lbl,.setrow > .ctl,.setrow > .state,.setrow > .hlp,.setrow > .dflt{grid-column:1;grid-row:auto}
+    .setrow > .ctl,.setrow > .state{justify-self:start}
+    .setrow > .ctl{height:auto;margin-top:4px}
+    .setrow .onoff{order:0}
+    .setrow .lbl{order:0}.setrow .hlp{order:1}.setrow .ctl{order:2}.setrow .state{order:3}.setrow .dflt{order:4}
     .setrow.wide .ctl{justify-self:stretch}
     .linkrow{flex-wrap:wrap}.linkrow .ln{max-width:none}
   }
-  @media (prefers-reduced-motion:reduce){.sw span,.sw span::after{transition:none}}
+  @media (prefers-reduced-motion:reduce){.sw span,.sw span::after,.linkrow .x{transition:none}}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:#666;padding:6px 16px;flex:none;background:#fff;border-bottom:1px solid #e2e5e9}
   .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid rgba(0,0,0,.15)}
   .toast{
@@ -1889,8 +1911,9 @@ const TAB_HELP = {
     + '<ul><li>Each change saves as soon as you make it and takes effect at once.</li>'
     + '<li>The stake presidency, clerks and secretaries can change settings.</li>'
     + '<li>The values are kept on the <b>Settings</b> tab of the Google Sheet — that is the backup, and editing there works too.</li>'
-    + '<li>Every change can be undone from the dashboard’s Undo list, like any Sheet Views edit.</li></ul>'
-    + '<p><b>Show the sheet</b> opens the Settings tab as a plain grid.</p>' },
+    + '<li>Every change can be undone from the dashboard’s Undo list, like any Sheet Views edit.</li>'
+    + '<li>A teal dot beside a setting means it has been changed from its default; the default is shown under it.</li></ul>'
+    + '<p><b>Show the sheet</b>, at the top of the page, opens the Settings tab as a plain grid.</p>' },
   settingsSheet: { title: 'Settings sheet', body:
     '<p>The <b>Settings</b> tab of the Google Sheet, row for row. Columns A/B are the settings; C/D are the dashboard message and the stake links.</p>'
     + '<p>Prefer the <b>Settings</b> page: it explains each setting and refuses values the system cannot use. Rows here must not be moved — some settings are read from a fixed cell.</p>' },
@@ -2057,7 +2080,7 @@ function demoRows(which) {
       { name: 'Approvals', settings: [
         { key: 'pollPhasesSeparately', type: 'bool', def: true, value: true, label: 'Ask the stake presidency first, then the high council',
           help: 'On: a calling goes to the high council only after the whole stake presidency has approved it. Off: everyone is asked at the same time.' },
-        { key: 'nudgeAfterDays', type: 'number', min: 1, max: 30, unit: 'days', def: 2, value: 2, label: "Text high councilors who haven't responded after (days)",
+        { key: 'nudgeAfterDays', type: 'number', min: 1, max: 30, unit: 'days', def: 2, value: 3, label: "Text high councilors who haven't responded after (days)",
           help: 'After this many days, the clerks get a task to text the high councilors who have not answered.' } ] },
       { name: 'Reminders', settings: [
         { key: 'sbAskDay', type: 'choice', choices: ['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], def: 'Thursday', value: 'Thursday',
@@ -3059,44 +3082,50 @@ function _settingControl(st, canEdit) {
     + ` onchange="saveSettingFrom('${st.key}')">${esc(st.value)}</textarea>`;
 }
 
+/** A 16px line icon (lucide shapes) for the Settings page. */
+function _icon(name) {
+  const d = { plus: 'M12 5v14M5 12h14', x: 'M18 6 6 18M6 6l12 12' }[name];
+  return `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+
 function renderSettingsPage(d) {
   const canEdit = !!d.canEdit;   // a demo shows live controls; saveSettingFrom refuses to save
   let h = '<div class="setpage"><div class="inner">';
   h += '<p class="intro">' + (canEdit
     ? 'Each change saves as soon as you make it and applies to everyone straight away. '
     : 'You can see these settings; the stake presidency, clerks and secretaries can change them. ')
-    + '<span class="backup">Stored on the <b>Settings</b> tab of the Google Sheet, which is the backup.</span></p>';
+    + 'They’re stored on the <b>Settings</b> tab of the Google Sheet, which is the backup. '
+    + '<button class="lnk" onclick="switchTab(\'settingsSheet\')">Show the sheet</button></p>';
   d.groups.forEach(g => {
     h += '<section class="setcard" data-group="' + esc(g.name) + '"><h2>' + esc(g.name) + '</h2>';
     g.settings.forEach(st => {
       const changed = JSON.stringify(st.value) !== JSON.stringify(st.def);
-      h += `<div class="setrow${st.type === 'text' ? ' wide' : ''}" data-key="${esc(st.key)}"`
+      h += `<div class="setrow${st.type === 'text' ? ' wide' : ''}${changed ? ' chg' : ''}" data-key="${esc(st.key)}"`
         + ` data-text="${esc((st.label + ' ' + (st.help || '') + ' ' + g.name).toLowerCase())}">`
         + `<div class="lbl">${esc(st.label)}</div>`
-        + `<div class="ctl">${_settingControl(st, canEdit)}<span class="state" id="set_${st.key}_state" aria-live="polite"></span></div>`
+        + `<div class="ctl">${_settingControl(st, canEdit)}</div>`
+        + `<span class="state" id="set_${st.key}_state" aria-live="polite"></span>`
         + (st.help ? `<div class="hlp">${esc(st.help)}</div>` : '')
-        + `<div class="dflt" id="set_${st.key}_dflt"${changed ? '' : ' hidden'}>Default: ${esc(_settingDefaultText(st))}</div>`
+        + `<div class="dflt" id="set_${st.key}_dflt"${changed ? '' : ' hidden'}>Changed · the default is ${esc(_settingDefaultText(st))}</div>`
         + '</div>';
     });
     h += '</section>';
   });
   // The stake links: same routes as before (settingsLink add / remove).
   h += '<section class="setcard" data-group="Stake links"><h2>Stake links</h2>';
-  if (!d.links.length) h += '<div class="linkrow" style="color:#8a929b">No links yet.</div>';
+  if (!d.links.length) h += '<div class="linkrow"><span class="none">No links yet</span></div>';
   d.links.forEach(l => {
     const ok = /^https?:\/\//i.test(l.url || '');
     h += `<div class="linkrow" data-text="${esc(((l.label || '') + ' ' + (l.url || '') + ' stake links').toLowerCase())}">`
       + `<span class="ln">${esc(l.label || '(no name)')}</span>`
-      + (ok ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url)}</a>` : `<span style="flex:1;color:#8a929b">${esc(l.url || '(no URL)')}</span>`)
+      + (ok ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url)}</a>` : `<span class="none">${esc(l.url || '(no URL)')}</span>`)
       + (canEdit && l.label ? `<button class="x" title="Remove this link" aria-label="Remove ${esc(l.label)}"`
-          + ` onclick="removeSettingsLink(${Number(l.row)}, ${esc(JSON.stringify(l.label))})">✕</button>` : '')
+          + ` onclick="removeSettingsLink(${Number(l.row)}, ${esc(JSON.stringify(l.label))})">${_icon('x')}</button>` : '')
       + '</div>';
   });
   h += '<div class="foot">'
-    + (canEdit ? '<button onclick="openRowForm(\'link\')">＋ Add link</button>' : '')
+    + (canEdit ? '<button onclick="openRowForm(\'link\')">' + _icon('plus') + 'Add link</button>' : '')
     + '<span class="backup">Links show under <b>Stake Links</b> on everyone’s dashboard.</span></div></section>';
-  h += '<div><button onclick="switchTab(\'settingsSheet\')">Show the sheet</button>'
-    + ' <span class="backup">The Settings tab as a plain grid, row for row.</span></div>';
   return h + '</div></div>';
 }
 
@@ -3146,7 +3175,9 @@ async function saveSettingFrom(key) {
     stateEl.className = 'state ok'; stateEl.textContent = 'Saved';
     setTimeout(() => { if (stateEl.textContent === 'Saved') stateEl.textContent = ''; }, 2500);
     const df = document.getElementById('set_' + key + '_dflt');
-    if (df) df.hidden = JSON.stringify(st.value) === JSON.stringify(st.def);
+    const same = JSON.stringify(st.value) === JSON.stringify(st.def);
+    if (df) df.hidden = same;
+    const row = ctl.closest('.setrow'); if (row) row.classList.toggle('chg', !same);
     markGridsStale();
   } catch (e) {
     _setSettingControl(st, before);
