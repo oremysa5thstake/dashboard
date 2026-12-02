@@ -36,31 +36,32 @@
     padding:10px 16px 0;
   }
   .titlebar{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-  h1{font-size:15px;font-weight:700;margin:0;letter-spacing:.01em}
+  h1{font-size:15px;font-weight:600;margin:0}
   h1 .who{font-weight:400;color:#777;margin-left:8px;font-size:13px}
   .tabs{display:flex;gap:2px;overflow-x:auto}
   .tab{
-    padding:9px 15px;font-size:13px;font-weight:600;color:#666;background:none;
+    padding:8px 16px;font-size:13px;font-weight:500;color:#5c6670;background:none;
     border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;
   }
-  .tab:hover{color:#222}
+  .tab:hover{color:#1f2328}
   .tab.active{color:#1a6159;border-bottom-color:#1a6159}
   .tab .n{font-weight:400;opacity:.6;margin-left:5px;font-variant-numeric:tabular-nums}
   .toolbar{
     display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none;
-    padding:9px 16px;background:#fff;border-bottom:1px solid #e2e5e9;
+    padding:8px 16px;background:#fff;border-bottom:1px solid #e2e5e9;
   }
   input[type=text],select{
-    font:inherit;font-size:13px;padding:5px 8px;border:1px solid #ccd1d6;border-radius:5px;
+    font:inherit;font-size:13px;height:32px;padding:0 8px;border:1px solid #ccd1d6;border-radius:8px;background:#fff;color:#1f2328;
   }
+  input[type=text]:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #1a6159;outline-offset:1px}
   input[type=text]{flex:1 1 240px;min-width:150px}
   button{
-    font:inherit;font-size:13px;font-weight:600;padding:5px 11px;border-radius:5px;
-    border:1px solid #ccd1d6;background:#fff;cursor:pointer;
+    font:inherit;font-size:13px;font-weight:500;padding:5px 12px;border-radius:8px;color:#1f2328;
+    border:1px solid #ccd1d6;background:#fff;cursor:pointer;transition:background-color .15s ease-out;
   }
   button:hover{background:#f2f4f6}
   button:disabled{opacity:.5;cursor:default}
-  .meta{font-size:12px;color:#777;margin-left:auto;font-variant-numeric:tabular-nums}
+  .meta{font-size:12px;color:#8a929b;margin-left:auto;font-variant-numeric:tabular-nums}
   .docstate{font-size:12px;color:#5b6270;background:#eef1f6;border-radius:999px;padding:3px 10px;white-space:nowrap}
   .docstate.busy{background:#fff3cd;color:#7a4d00}
   .docstate.fail{background:#fdecea;color:#8a1c12}
@@ -85,7 +86,7 @@
   .tabulator .col-help .tabulator-col-title{text-decoration:underline dotted #9aa3ad;text-underline-offset:3px}
   #grid{flex:1;min-height:0;margin:0 8px 8px}
   .banner{
-    padding:7px 16px;font-size:12.5px;background:#fff8e1;border-bottom:1px solid #f0e0a8;flex:none;
+    padding:8px 16px;font-size:13px;background:#fff8e1;border-bottom:1px solid #f0e0a8;flex:none;
   }
   .banner.demo{background:#e8f5e9;border-bottom-color:#b9dfbc}
   .banner.err{background:#fdecea;border-bottom-color:#f5c2bd;color:#8a1c12}
@@ -275,8 +276,8 @@
     .linkrow{flex-wrap:wrap}.linkrow .ln{max-width:none}
   }
   @media (prefers-reduced-motion:reduce){.sw span,.sw span::after,.linkrow .x{transition:none}}
-  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:#666;padding:6px 16px;flex:none;background:#fff;border-bottom:1px solid #e2e5e9}
-  .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid rgba(0,0,0,.15)}
+  .legend{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:12px;line-height:16px;color:#5c6670;padding:8px 16px;flex:none;background:#fff;border-bottom:1px solid #e2e5e9}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.12)}
   .toast{
     position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:99;
     background:#222;color:#fff;padding:9px 16px;border-radius:7px;font-size:13px;
@@ -286,12 +287,14 @@
   .toast.err{background:#b3261e}
   .toast.warn{background:#8a5410}
   /* Conditional-formatting classes, applied per cell/row by the formatters below. */
-  .cf-canceled{background:var(--cf-canceled)!important;color:#111!important}
-  .cf-paused{background:var(--cf-paused)!important}
-  .cf-declined{background:var(--cf-canceled)!important;color:#ddd!important}
+  /* Canceled / declined / paused rows (polished 2026-12-02): the sheet's hue as a tint across the row and a
+     solid 4px edge on the left, instead of a solid fill that made the text hard to read. */
+  .tabulator-row.cf-canceled .tabulator-cell:first-child,
+  .tabulator-row.cf-declined .tabulator-cell:first-child{box-shadow:inset 4px 0 0 var(--cf-canceled)}
+  .tabulator-row.cf-paused .tabulator-cell:first-child{box-shadow:inset 4px 0 0 var(--cf-paused)}
   .tabulator-row.cf-canceled .tabulator-cell,
-  .tabulator-row.cf-declined .tabulator-cell{background:var(--cf-canceled);color:#e8e8e8}
-  .tabulator-row.cf-paused .tabulator-cell{background:var(--cf-paused)}
+  .tabulator-row.cf-declined .tabulator-cell{background:#ececec!important;color:#6b7280!important}
+  .tabulator-row.cf-paused .tabulator-cell{background:#fbe3e3!important;color:#7a1f1f!important}
 </style>
 </head>
 <body>
@@ -307,7 +310,7 @@
 
 <div class="toolbar">
   <button class="help-btn" id="tabHelpBtn" onclick="showTabHelp(event)" title="What is this tab?" aria-label="What is this tab?">?</button>
-  <input type="text" id="search" placeholder="Search this table…" oninput="applyFilter()">
+  <input type="text" id="search" placeholder="Search" oninput="applyFilter()">
   <select id="statusFilter" onchange="applyFilter()" hidden></select>
   <span class="colwrap">
     <button onclick="toggleColPanel(event)" id="colBtn">⚙ Columns</button>
@@ -2314,6 +2317,12 @@ function renderTabs() {
     + '</button>').join('');
 }
 
+/** "Search callings", "Search settings": the tab's own name, without its emoji. */
+function _searchPlaceholder() {
+  const name = String((TABS[tab] && TABS[tab].label) || '').replace(/^[^A-Za-z]+/, '').trim();
+  document.getElementById('search').placeholder = name ? 'Search ' + (/^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name) : 'Search';
+}
+
 function renderLegend() {
   const items = tab === 'callings' ? [
     ['var(--cf-released-bg)', 'a release'],
@@ -2331,8 +2340,8 @@ function renderLegend() {
   ] : [];
   const el = document.getElementById('legend');
   el.hidden = !items.length;
-  el.innerHTML = items.map(([c, l]) =>
-    (c === 'transparent' ? '' : `<i style="background:${c}"></i>`) + l).join('');
+  el.innerHTML = items.map(([c, l]) =>   // one span per item, so each swatch stays with its own label
+    '<span>' + (c === 'transparent' ? '' : `<i style="background:${c}"></i>`) + l + '</span>').join('');
 }
 
 function switchTab(k) {
@@ -2340,6 +2349,7 @@ function switchTab(k) {
   tab = k;
   hideTabHelp();
   document.getElementById('search').value = '';
+  _searchPlaceholder();
   if (TABS[k] && TABS[k].custom === 'tasks') taskFilters.q = '';   // the top box is its search now
   renderTabs(); renderLegend(); load();
 }
@@ -3456,7 +3466,7 @@ function reload() {
     banner.textContent = 'Opened without a user, so nothing can be saved. Reopen from Admin Tools → Sheet Views.';
   }
   document.getElementById('who').textContent = USER_NAME ? '· ' + USER_NAME : '';
-  renderTabs(); renderLegend(); load();
+  renderTabs(); renderLegend(); _searchPlaceholder(); load();
 })();
 </script>
 </body>
