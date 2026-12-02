@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Orem YSA 5th Stake Task Center">
-  <meta name="theme-color" content="#5865F2">
+  <meta name="theme-color" content="#f3f3f1">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Stake Tasks">
   <title>Stake Task Center</title>
 
@@ -17,85 +17,123 @@
   <link rel="alternate icon" type="image/png" href="icon-dashboard.png">
 
   <style>
-    /* Exact copy of Dashboard Web styles */
+    /* Redesigned 2026-12-02 (unslop pass): paper neutrals, one teal accent (#1a6159, shared with Sheet Views),
+       hairline borders instead of shadows. Ink #1d2125 · secondary #586069 · muted #868e96 · line #e2e4e7.
+       Canary (CC'd) and pink (Awaiting Acknowledgement) are the carbon-copy colours — keep them. */
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f5f5;color:#1a1a1a;line-height:1.5}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f3f1;color:#1d2125;line-height:1.5}
+    button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #1a6159;outline-offset:2px}
     .container{max-width:900px;margin:0 auto;padding:16px}
-    header{background:linear-gradient(135deg,#5865F2,#7289DA);color:#fff;padding:20px;margin-bottom:20px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
-    header h1{font-size:22px;font-weight:600}
-    .header-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .user-info{font-size:14px;opacity:.9}
-    .header-btn{background:rgba(255,255,255,.2);border:none;color:#fff;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;transition:background .2s}
-    .header-btn:hover{background:rgba(255,255,255,.3)}
+    header{background:#fff;color:#1d2125;border:1px solid #e2e4e7;padding:16px 20px;margin-bottom:12px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+    header h1{font-size:20px;font-weight:600}
+    .header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .user-info{font-size:13px;color:#586069;margin-right:4px}
+    .header-btn{background:#fff;border:1px solid #e2e4e7;color:#1d2125;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit;transition:background-color .15s ease-out}
+    .header-btn:hover{background:#f4f5f6}
     .header-btn:disabled{opacity:.5;cursor:not-allowed}
     .loading{text-align:center;padding:60px 20px;color:#666}
-    .spinner{width:40px;height:40px;border:3px solid #e0e0e0;border-top-color:#5865F2;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px}
+    .spinner{width:40px;height:40px;border:3px solid #e2e4e7;border-top-color:#1a6159;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px}
     @keyframes spin{to{transform:rotate(360deg)}}
-    .summary-bar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
-    .summary-card{background:#fff;padding:16px 20px;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.1);flex:1;min-width:100px;text-align:center;cursor:pointer;transition:transform .2s,box-shadow .2s}
-    .summary-card:hover{transform:translateY(-2px);box-shadow:0 4px 8px rgba(0,0,0,.15)}
-    .summary-card .number{font-size:28px;font-weight:700;color:#5865F2}
-    .summary-card .label{font-size:12px;color:#666;margin-top:2px}
-    .summary-card.urgent .number{color:#dc3545}
-    .section{background:#fff;border-radius:12px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.1);overflow:hidden}
-    .section-header{padding:14px 20px;background:#fafafa;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background .2s}
-    .section-header:hover{background:#f0f0f0}
+    /* The counts of what is waiting on you: one teal bar, each count still jumps to its section. */
+    .summary-bar{display:flex;gap:4px 8px;margin-bottom:12px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:#e6f0ee}
+    .summary-card{display:flex;align-items:baseline;gap:6px;padding:4px 8px;border-radius:8px;cursor:pointer;color:#124640;transition:background-color .15s ease-out}
+    .summary-card:hover{background:rgba(26,97,89,.12)}
+    .summary-card .number{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+    .summary-card .label{font-size:14px}
+    .summary-card.urgent .number{font-weight:700}
+    .section{background:#fff;border:1px solid #e2e4e7;border-radius:14px;margin-bottom:12px;overflow:hidden}
+    .section-header{padding:14px 20px;background:#fff;border-bottom:1px solid transparent;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background-color .15s ease-out}
+    .section-header.expanded{border-bottom-color:#eef0f2}
+    .section-header:hover{background:#fafafa}
     .section-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px}
     .section-meta{display:flex;align-items:center;gap:10px}
-    .section-count{background:#5865F2;color:#fff;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:500}
-    .chevron{transition:transform .3s;color:#999;font-size:12px}
+    .section-count{color:#586069;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+    .chevron{transition:transform .2s ease-out;color:#868e96;font-size:11px}
     .section-header.expanded .chevron{transform:rotate(180deg)}
-    .section-content{max-height:0;overflow:hidden;transition:max-height .3s ease-in-out}
+    .section-content{max-height:0;overflow:hidden;transition:max-height .3s ease-out}
     .section-content.expanded{max-height:100000px}
     .section-inner{padding:16px 20px}
-    .bulk-actions{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-    .item{padding:14px 16px;border:1px solid #e8e8e8;border-radius:8px;margin-bottom:10px;background:#fafafa;transition:border-color .2s}
-    .item:hover{border-color:#5865F2}
+    .bulk-actions{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+    .item{padding:14px 16px;border:1px solid #e2e4e7;border-radius:10px;margin-bottom:8px;background:#fff}
+    .item:hover{border-color:#cfd3d8}
     .item:last-child{margin-bottom:0}
     .item-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}
     .item-title{font-weight:600;font-size:14px;flex:1}
-    .item-meta{font-size:13px;color:#666;margin-bottom:10px}
+    .item-meta{font-size:13px;color:#586069;margin-bottom:10px}
     .item-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-    .btn{padding:7px 14px;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:5px;text-decoration:none;transition:all .2s}
-    .btn-primary{background:#5865F2;color:#fff}
-    .btn-primary:hover{background:#4752c4}
-    .btn-success{background:#28a745;color:#fff}
-    .btn-success:hover{background:#218838}
-    .btn-warning{background:#ffc107;color:#333}
-    .btn-warning:hover{background:#e0a800}
-    .btn-danger{background:#dc3545;color:#fff}
-    .btn-danger:hover{background:#c82333}
-    .btn-secondary{background:#e8e8e8;color:#333}
-    .btn-secondary:hover{background:#d8d8d8}
+    .btn{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:500;font-family:inherit;cursor:pointer;border:1px solid transparent;display:inline-flex;align-items:center;gap:5px;text-decoration:none;transition:background-color .15s ease-out,border-color .15s ease-out}
+    .btn-primary{background:#1a6159;color:#fff;border-color:#1a6159}
+    .btn-primary:hover{background:#124640;border-color:#124640}
+    /* Approve / Sustain / Done: the one strong colour. Concerns and destructive buttons are quiet outlines
+       whose text colour carries the meaning (amber, red). */
+    .btn-success{background:#1a6159;color:#fff;border-color:#1a6159}
+    .btn-success:hover{background:#124640;border-color:#124640}
+    .btn-warning{background:#fff;color:#7d4c00;border-color:#e2e4e7}
+    .btn-warning:hover{background:#fcf3dd;border-color:#efd9a6}
+    .btn-danger{background:#fff;color:#b3261e;border-color:#e2e4e7}
+    .btn-danger:hover{background:#fdecea;border-color:#f5c2bd}
+    .btn-secondary{background:#fff;color:#1d2125;border-color:#e2e4e7}
+    .btn-secondary:hover{background:#f4f5f6}
     .btn:disabled{opacity:.5;cursor:not-allowed}
     .empty-state{text-align:center;padding:40px 20px;color:#888}
     .empty-state .icon{font-size:48px;margin-bottom:12px;opacity:.5}
     .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:#333;color:#fff;padding:12px 24px;border-radius:8px;font-size:14px;opacity:0;transition:all .3s;z-index:1000;box-shadow:0 4px 12px rgba(0,0,0,.3)}
     .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
-    .toast.success{background:#28a745}
-    .toast.error{background:#dc3545}
+    .toast.success{background:#1e6b34}
+    .toast.error{background:#b3261e}
     .hidden{display:none!important}
     .error-page{text-align:center;padding:60px 20px}
-    .error-page h2{color:#dc3545;margin-bottom:16px}
+    .error-page h2{color:#b3261e;margin-bottom:16px}
     .error-page p{color:#666;line-height:1.6}
-    /* Stake-voting sections (Calling Approvals + Priesthood Ordinations) — light
-       blue so high councilors visually separate the "real vote" cards from
-       other dismiss-able tasks. Reusing the same color block keeps the two
-       sections cohesive. */
-    .voting-section{background:#e3f1fb;border:1px solid #8bb9d8}
-    .voting-section .section-header{background:#cee5f3}
-    .voting-section .section-header:hover{background:#bcd9eb}
-    .voting-section .item{background:#f3f9fd;border-color:#9fc3dc}
-    .cc-section{background:#fefbe8;border:1px solid #d4c060}
-    .cc-section .section-header{background:#f5eeaa}
-    .cc-section .section-header:hover{background:#ede580}
-    .cc-section .item{background:#fffde4;border-color:#e8d87a}
-    .ack-section{background:#fdf0f5;border:1px solid #e0a8c0}
-    .ack-section .section-header{background:#f9d5e5}
-    .ack-section .section-header:hover{background:#f5c2d8}
-    .ack-section .item{background:#fef6f9;border-color:#ecc5d8}
-    .admin-section{background:#fff3cd;border:1px solid #ffc107}
-    .admin-section .section-header{background:#fff3cd}
+    /* Stake-voting sections (Calling Approvals + Priesthood Ordinations) are BLUE, section and buttons
+       both — nothing else on the dashboard is. High councilors working through a batch of approvals
+       have clicked on into ordinary tasks and checked them off by mistake; the colour change is what
+       tells them the approvals have ended (leader, 2026-12-02). Do not fold this into the teal accent. */
+    .voting-section{background:#e7f0fa;border-color:#a9c6e3}
+    .voting-section .section-header{background:#dbe9f7}
+    .voting-section .section-header.expanded{border-bottom-color:#c3d8ee}
+    .voting-section .section-header:hover{background:#cfe1f3}
+    .voting-section .section-title{color:#173f6b}
+    .voting-section .item{background:#f6fafe;border-color:#b9d1e8}
+    .voting-section .btn-success{background:#1f5fa8;border-color:#1f5fa8}
+    .voting-section .btn-success:hover{background:#174a85;border-color:#174a85}
+    .voting-section .route .now{color:#173f6b}
+    .voting-section .route .now i,.voting-section .route-short::before{background:#1f5fa8;border-color:#1f5fa8}
+    .voting-section .route-short b{color:#173f6b}
+    /* Carbon copies: canary for CC'd, pink for Awaiting Acknowledgement — after the canary and pink
+       plies of carbon-copy forms (the leader's idea; keep it). The dots down the left edge are the
+       tractor-feed holes of continuous forms. */
+    .cc-section,.ack-section{position:relative}
+    .cc-section::before,.ack-section::before{content:'';position:absolute;left:0;top:0;bottom:0;width:14px;pointer-events:none;
+      background:radial-gradient(circle at 7px 9px,var(--holes) 2.5px,transparent 3px) 0 0/14px 18px repeat-y}
+    .cc-section>.section-header,.ack-section>.section-header{padding-left:30px}
+    .cc-section>.section-content>.section-inner,.ack-section>.section-content>.section-inner{padding-left:30px}
+    .cc-section{--holes:#e4d48b;background:#fbf6d6;border-color:#e4d48b}
+    .cc-section .section-header{background:#fbf6d6}
+    .cc-section .section-header.expanded{border-bottom-color:#ecdfa3}
+    .cc-section .section-header:hover{background:#f7f0c6}
+    .cc-section .section-title{color:#5a4806}
+    .cc-section .item{background:#fffcea;border-color:#e4d48b}
+    .ack-section{--holes:#e9bfcf;background:#fbebf1;border-color:#e9bfcf}
+    .ack-section .section-header{background:#fbebf1}
+    .ack-section .section-header.expanded{border-bottom-color:#efd0dc}
+    .ack-section .section-header:hover{background:#f7e0e9}
+    .ack-section .section-title{color:#6b2741}
+    .ack-section .item{background:#fff7fa;border-color:#e9bfcf}
+    .admin-section .section-title{color:#586069}
+    /* The route line on a decision card: where this person is in the process. Deliberately not
+       control-shaped (small dots on a hairline, muted words, default cursor) so nobody tries to tap it. */
+    .route{display:flex;align-items:center;flex-wrap:wrap;gap:2px 0;list-style:none;margin:0 0 10px;padding:0;font-size:12px;color:#868e96;cursor:default;user-select:none}
+    .route li{display:flex;align-items:center;gap:6px;white-space:nowrap}
+    .route li+li::before{content:'';width:16px;height:1px;background:#e2e4e7;margin:0 6px}
+    .route i{width:6px;height:6px;border-radius:50%;border:1px solid #868e96;flex:none}
+    .route .done i{background:#868e96}
+    .route .now{color:#124640;font-weight:600}
+    .route .now i{width:8px;height:8px;background:#1a6159;border-color:#1a6159}
+    .route-short{display:none;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:#868e96;cursor:default}
+    .route-short::before{content:'';width:8px;height:8px;border-radius:50%;background:#1a6159}
+    .route-short b{color:#124640;font-weight:600}
+    @media(max-width:600px){.route{display:none}.route-short{display:flex}}
     .settings-label{font-weight:600;font-size:14px;margin-bottom:8px;color:#333}
     .btn-sm{padding:5px 10px;font-size:12px}
     .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;visibility:hidden;transition:all .3s}
@@ -111,31 +149,32 @@
     .form-group{margin-bottom:16px}
     .form-label{display:block;margin-bottom:6px;font-weight:500;font-size:13px;color:#333}
     .form-select{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff}
-    .form-select:focus{outline:none;border-color:#5865F2}
+    .form-select:focus{outline:none;border-color:#1a6159}
     .form-textarea{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;resize:vertical;min-height:80px}
-    .form-textarea:focus{outline:none;border-color:#5865F2}
+    .form-textarea:focus{outline:none;border-color:#1a6159}
     .form-input{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff}
-    .form-input:focus{outline:none;border-color:#5865F2}
-    .dashboard-message{background:#e8f4f8;border:1px solid #bee5eb;border-radius:8px;padding:12px 16px;margin-bottom:20px;color:#0c5460;font-size:14px;line-height:1.5}
-    .stake-links{background:#fff;border-radius:12px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.1);overflow:hidden}
-    .stake-links-header{padding:14px 20px;background:#fafafa;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background .2s}
-    .stake-links-header:hover{background:#f0f0f0}
+    .form-input:focus{outline:none;border-color:#1a6159}
+    .dashboard-message{background:#e6f0ee;border:1px solid #c7ddd9;border-radius:10px;padding:12px 16px;margin-bottom:12px;color:#124640;font-size:14px;line-height:1.5}
+    .stake-links{background:#fff;border:1px solid #e2e4e7;border-radius:14px;margin-bottom:12px;overflow:hidden}
+    .stake-links-header{padding:14px 20px;background:#fff;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background-color .15s ease-out}
+    .stake-links-header:hover{background:#fafafa}
     .stake-links-content{max-height:0;overflow:hidden;transition:max-height .3s ease-in-out}
     .stake-links-content.expanded{max-height:500px}
-    .stake-links-inner{padding:16px 20px;display:flex;flex-wrap:wrap;gap:10px}
-    .stake-link{background:#5865F2;color:#fff;padding:8px 16px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:500;transition:background .2s}
-    .stake-link:hover{background:#4752c4}
-    .stake-link-planner{flex-basis:100%;background:#0f9d58;display:inline-flex;align-items:center;gap:6px;justify-content:center;padding:11px 16px;font-weight:700}
-    .stake-link-planner:hover{background:#0c7d46}
+    .stake-links-inner{padding:4px 20px 16px;display:flex;flex-wrap:wrap;gap:8px}
+    .stake-link{background:#fff;color:#1d2125;border:1px solid #e2e4e7;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:500;transition:background-color .15s ease-out}
+    .stake-link::after{content:' ↗';color:#868e96}
+    .stake-link:hover{background:#f4f5f6}
+    .stake-link-planner{flex-basis:100%;background:#e6f0ee;border-color:#b9d3cf;color:#124640;display:inline-flex;align-items:center;gap:6px;justify-content:center;padding:10px 16px;font-weight:600}
+    .stake-link-planner:hover{background:#d9e8e5}
     .settings-group{margin-bottom:20px}
     .settings-label{font-weight:600;font-size:14px;margin-bottom:8px;color:#333}
     .radio-group{display:flex;gap:8px;flex-wrap:wrap}
     .radio-option{padding:8px 14px;border:1px solid #ddd;border-radius:6px;font-size:13px;cursor:pointer;transition:all .2s;background:#fff}
-    .radio-option:hover{background:#f5f5f5;border-color:#5865F2}
-    .radio-option.selected{background:#5865F2;color:#fff;border-color:#5865F2}
-    @media(max-width:600px){.container{padding:12px}header{flex-direction:column;text-align:center}.header-right{width:100%;justify-content:center}.summary-bar{flex-direction:column}}
-    .help-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#d8d8d8;color:#555;font-size:11px;font-weight:700;cursor:pointer;border:none;padding:0;line-height:1;transition:all .15s;flex-shrink:0;font-family:inherit}
-    .help-btn:hover{background:#5865F2;color:#fff;transform:scale(1.1)}
+    .radio-option:hover{background:#f5f5f5;border-color:#1a6159}
+    .radio-option.selected{background:#1a6159;color:#fff;border-color:#1a6159}
+    @media(max-width:600px){.container{padding:12px}header{align-items:flex-start}.header-right{width:100%}}
+    .help-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:none;color:#868e96;font-size:12px;font-weight:600;cursor:pointer;border:1px solid #d5d8dc;padding:0;line-height:1;transition:background-color .15s ease-out,color .15s ease-out;flex-shrink:0;font-family:inherit}
+    .help-btn:hover{background:#1a6159;border-color:#1a6159;color:#fff}
     .help-popover{position:fixed;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 16px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;line-height:1.5;color:#333;max-width:320px;min-width:240px;z-index:1100;display:none}
     .help-popover.show{display:block}
     .help-popover h4{font-size:14px;margin-bottom:8px;color:#1a1a1a;padding-right:22px;font-weight:600}
@@ -144,16 +183,16 @@
     .help-popover li{margin-bottom:4px}
     .help-popover-close{position:absolute;top:6px;right:8px;background:none;border:none;font-size:20px;cursor:pointer;color:#999;line-height:1;padding:0;width:24px;height:24px}
     .help-popover-close:hover{color:#333}
-    .user-overlay{position:fixed;inset:0;background:#f5f5f5;z-index:2000;display:none;flex-direction:column;overflow:hidden}
+    .user-overlay{position:fixed;inset:0;background:#f3f3f1;z-index:2000;display:none;flex-direction:column;overflow:hidden}
     .user-overlay.open{display:flex}
-    .user-overlay-header{background:#5865F2;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+    .user-overlay-header{background:#1a6159;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;box-shadow:0 2px 4px rgba(0,0,0,.15)}
     .user-overlay-title{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12px}
     .user-overlay-close{background:rgba(255,255,255,.2);color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0}
     .user-overlay-close:hover{background:rgba(255,255,255,.3)}
     .user-overlay-content{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
     .calling-controls{margin-top:8px;padding-top:8px;border-top:1px dashed #e0e0e0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
     .calling-controls .label{color:#666;font-style:italic}
-    .calling-controls .btn-cc{background:none;border:none;cursor:pointer;font-size:12px;padding:2px 6px;border-radius:3px;color:#5865F2}
+    .calling-controls .btn-cc{background:none;border:none;cursor:pointer;font-size:12px;padding:2px 6px;border-radius:3px;color:#1a6159}
     .calling-controls .btn-cc:hover{background:#f0f0f0;text-decoration:underline}
     .calling-controls .btn-cc.danger{color:#c0392b}
     .calling-controls .badge{padding:2px 8px;border-radius:10px;font-weight:600;font-size:11px}
@@ -165,23 +204,23 @@
     .status-badge.paused{background:#fff3cd;color:#856404}
     .status-badge.canceled{background:#f8d7da;color:#721c24}
     /* Member Status tool */
-    .ms-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;position:sticky;top:0;background:#f5f5f5;padding-bottom:8px;z-index:1}
+    .ms-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;position:sticky;top:0;background:#f3f3f1;padding-bottom:8px;z-index:1}
     .ms-controls input,.ms-controls select{flex:1;min-width:140px;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px}
-    .ms-card{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.1);margin-bottom:10px;overflow:hidden}
+    .ms-card{background:#fff;border:1px solid #e2e4e7;border-radius:10px;margin-bottom:8px;overflow:hidden}
     .ms-card-head{padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
     .ms-card-head:hover{background:#fafafa}
     .ms-card-name{font-weight:600;font-size:15px}
     .ms-card-sub{font-size:12px;color:#777;margin-top:2px}
     .ms-tags{display:flex;gap:6px;flex-shrink:0}
     .ms-tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:9px}
-    .ms-tag.calling{background:#e7e9fd;color:#3b41a8}
+    .ms-tag.calling{background:#e6f0ee;color:#124640}
     .ms-tag.ord{background:#e0f3e6;color:#1f7a3d}
     .ms-card-body{padding:0 16px 12px;border-top:1px solid #eee;display:none}
     .ms-card-body.open{display:block}
     .ms-track-title{font-weight:700;font-size:13px;margin:12px 0 4px;color:#444}
     .ms-phase{margin:8px 0;padding:8px 10px;border-left:3px solid #ddd;background:#fafafa;border-radius:0 6px 6px 0}
     .ms-phase.complete{border-left-color:#28a745}
-    .ms-phase.current{border-left-color:#5865F2}
+    .ms-phase.current{border-left-color:#1a6159}
     .ms-phase-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#888;margin-bottom:4px}
     .ms-step{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0}
     .ms-step .lbl{color:#555}
@@ -193,8 +232,8 @@
     .ms-step.ms-edit{align-items:center;flex-wrap:wrap}
     .ms-edit-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
     .ms-edit-ctl input{padding:5px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;max-width:160px}
-    .ms-step .btn-cc{background:none;border:1px solid #5865F2;cursor:pointer;font-size:12px;padding:3px 9px;border-radius:5px;color:#5865F2}
-    .ms-step .btn-cc:hover{background:#eef0ff}
+    .ms-step .btn-cc{background:none;border:1px solid #1a6159;cursor:pointer;font-size:12px;padding:3px 9px;border-radius:5px;color:#1a6159}
+    .ms-step .btn-cc:hover{background:#e6f0ee}
     .ms-step .btn-cc.danger{border-color:#c0392b;color:#c0392b}
     .ms-empty{color:#999;font-size:13px;padding:20px;text-align:center}
     .ms-ward-label{flex:1;min-width:140px;padding:9px 12px;background:#fff;border:1px solid #ccc;border-radius:8px;font-size:14px;color:#333;display:flex;align-items:center}
@@ -220,7 +259,7 @@
     /* Member Status track (2026-10-22) */
     .mt-phase{margin:6px 0;border-left:3px solid #d9dbe8;padding:2px 0 2px 10px}
     .mt-phase.mt-done{border-left-color:#9fd4ae}
-    .mt-phase.mt-current{border-left-color:#5865F2;background:#f7f8ff;border-radius:0 6px 6px 0}
+    .mt-phase.mt-current{border-left-color:#1a6159;background:#f1f7f6;border-radius:0 6px 6px 0}
     .mt-phase.mt-future{opacity:.7}
     .mt-phase-head{cursor:pointer;font-weight:600;font-size:13px;padding:4px 0;user-select:none}
     .mt-sum{font-weight:400;color:#666}
@@ -246,20 +285,20 @@
     .tw-card{position:relative;background:#fff;color:#222;border-radius:14px;max-width:560px;width:100%;padding:26px 24px 18px;box-shadow:0 18px 50px rgba(0,0,0,.3);line-height:1.5}
     .tw-card h2{font-size:22px;margin:2px 0 8px;text-wrap:balance}
     .tw-card h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:16px 0 8px}
-    .tw-eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5865F2}
+    .tw-eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#1a6159}
     .tw-lead{font-size:15px;color:#333;margin:0}
     .tw-note{background:#fff7e0;border:1px solid #f1dfa6;border-radius:8px;padding:8px 10px;font-size:13px;margin:12px 0 0}
     .tw-does{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
     .tw-does li{display:flex;gap:10px;align-items:flex-start}
     .tw-ic{width:22px;flex-shrink:0;text-align:center}
-    .tw-tips{margin-top:16px;padding:12px;background:#f4f5fe;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#333}
+    .tw-tips{margin-top:16px;padding:12px;background:#f1f7f6;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#333}
     .tw-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
     .tw-actions .btn{flex:1 1 auto}
     .tw-later{display:block;margin:12px auto 0;background:none;border:none;color:#777;font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit}
     .tw-x{position:absolute;top:8px;right:10px;background:none;border:none;font-size:24px;line-height:1;color:#999;cursor:pointer;width:30px;height:30px;font-family:inherit}
     .tw-x:hover{color:#333}
     .tour-shade{position:fixed;inset:0;z-index:10040;background:transparent}
-    .tour-ring{position:fixed;z-index:10041;border-radius:10px;box-shadow:0 0 0 3px #5865F2,0 0 0 9999px rgba(20,22,40,.55);pointer-events:none;transition:all .25s ease}
+    .tour-ring{position:fixed;z-index:10041;border-radius:10px;box-shadow:0 0 0 3px #1a6159,0 0 0 9999px rgba(20,22,40,.55);pointer-events:none;transition:all .25s ease}
     .tour-tip{position:fixed;z-index:10042;background:#fff;color:#222;border-radius:12px;padding:14px 16px 12px;box-shadow:0 12px 34px rgba(0,0,0,.3);font-size:14px;line-height:1.5;transition:top .25s ease,left .25s ease}
     .tour-tip h4{font-size:15px;margin:2px 0 6px}
     .tour-count{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.06em}
@@ -267,7 +306,7 @@
     .tour-skip{background:none;border:none;color:#777;font-size:12px;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit}
     @media (prefers-reduced-motion: reduce){.tour-ring,.tour-tip{transition:none}}
     .tour-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:22px 0 8px;padding-top:14px;border-top:1px solid #e4e4e8}
-    .tour-link{background:none;border:none;color:#4752c4;font-size:13px;cursor:pointer;padding:4px 2px;font-family:inherit}
+    .tour-link{background:none;border:none;color:#124640;font-size:13px;cursor:pointer;padding:4px 2px;font-family:inherit}
     .tour-link:hover{text-decoration:underline}
     .demo-guide{position:fixed;right:12px;z-index:990;width:min(320px,calc(100vw - 24px));background:#fff;color:#222;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13px;line-height:1.45;max-height:55vh;overflow-y:auto}
     .demo-guide .dg-head{display:flex;align-items:center;padding:10px 12px 4px;font-size:14px}
@@ -277,10 +316,10 @@
     .demo-guide li.done{color:#2e7d32}
     .demo-guide li.done b{font-weight:500;text-decoration:line-through}
     .dg-mark{width:20px;height:20px;flex-shrink:0;border-radius:50%;background:#eee;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-    .demo-guide li.next .dg-mark{background:#5865F2;color:#fff}
+    .demo-guide li.next .dg-mark{background:#1a6159;color:#fff}
     .demo-guide li.done .dg-mark{background:#e3f3e4;color:#2e7d32}
     .demo-guide.dg-pill{width:auto;overflow:visible;border-radius:999px}
-    .dg-pill button{background:#5865F2;color:#fff;border:none;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+    .dg-pill button{background:#1a6159;color:#fff;border:none;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
     .dg-how{font-size:12px;color:#555;margin-top:2px}
     .dg-foot{padding:6px 12px 12px;font-size:12px;color:#666;border-top:1px solid #eee;margin-top:8px;padding-top:8px}
   </style>
@@ -311,7 +350,7 @@
         <button class="header-btn" onclick="openNewTaskModal()">➕ New Task</button>
         <button class="header-btn" onclick="toggleSettings()">⚙️</button>
         <button class="header-btn" id="refreshBtn" onclick="refreshData()" title="Refresh data">🔄 Refresh</button>
-        <span id="syncIndicator" style="font-size:11px;opacity:0.65;visibility:hidden;padding:3px 8px;background:rgba(255,255,255,.15);border-radius:4px;">⏳ Syncing</span>
+        <span id="syncIndicator" style="font-size:11px;opacity:0.65;visibility:hidden;padding:3px 8px;background:#f4f5f6;color:#586069;border-radius:4px;">⏳ Syncing</span>
       </div>
     </header>
 
@@ -2335,7 +2374,7 @@
       // The stake presidency too since 2026-11-30: they change Settings and work the Stake Business
       // tab there. Other tables are read-only to them (updateGridCell refuses with a message).
       if (userData && (userData.isClerk || userData.isExecSec || userData.isPresidency)) {
-        html += '<div style="margin:0 0 12px;"><button class="btn btn-primary" style="width:100%;" onclick="openSheetViews()">'
+        html += '<div style="margin:0 0 12px;"><button class="btn btn-secondary" style="width:100%;justify-content:center;padding:9px 14px;" onclick="openSheetViews()">'
               + '📋 Sheet Views <span style="opacity:.75;">· 7 tables, in a new tab</span></button></div>';
       }
 
@@ -2604,6 +2643,23 @@
         + `📝 <strong>Note from the stake clerks:</strong> ${escapeHtmlDisplay(note)}</div>` : '';
     }
 
+    // The route line on a decision card (2026-12-02): where this person is in the process. Display
+    // only. Steps follow pipeline.html: a calling is approved, extended, sustained, set apart and
+    // recorded; a release-only is approved, extended and read in stake business; an ordination is
+    // interviewed first, then sustained, ordained and recorded.
+    const ROUTES = {
+      calling: ['Approve', 'Extend', 'Sustain', 'Set apart', 'Record'],
+      release: ['Approve', 'Extend', 'Stake business'],
+      ordination: ['Interview', 'Sustain', 'Ordain', 'Record']
+    };
+    function routeLine(kind, at) {
+      const steps = ROUTES[kind] || [];
+      if (!steps[at]) return '';
+      return `<ol class="route" aria-label="Step ${at + 1} of ${steps.length}: ${steps[at]}">`
+        + steps.map((st, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><i></i>${st}</li>`).join('')
+        + `</ol><div class="route-short" aria-hidden="true">Step ${at + 1} of ${steps.length} · <b>${steps[at]}</b></div>`;
+    }
+
     function renderApprovalGroupCard(list) {
       const first = list[0];
       const itemId = 'calling_' + first.rowIndex;
@@ -2616,6 +2672,7 @@
           <span style="display:inline-block;background:#1a6159;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:3px;margin-left:8px;vertical-align:middle">${list.length} callings</span></div></div>
         ${lines}
         <div class="item-meta" style="color:#666;font-style:italic;">Approved together — one approval covers all ${list.length}.</div>
+        ${routeLine('calling', 0)}
         ${list.some(it => it.urgency) ? '<div class="item-meta" style="color:#dc3545;font-weight:600">⚠️ Urgent</div>' : ''}
         ${hp ? '<div class="item-meta" style="color:#856404;background:#fff3cd;padding:8px;border-radius:4px;margin-top:8px">' + hp + '</div>' : ''}
         ${spNoteHtml(list.map(it => it.spNote).filter(Boolean)[0] || '')}
@@ -2666,6 +2723,7 @@
           <div class="item-header"><div class="item-title">${item.memberName || item.member || 'N/A'}${badge}</div></div>
           <div class="item-meta">${line}</div>
           ${(!isRelease && item.releases) ? '<div class="item-meta">Replaces <strong>' + item.releases + '</strong>, who is released from this calling</div>' : ''}
+          ${routeLine((isRelease || item.type === 'release-only') ? 'release' : 'calling', 0)}
           ${item.urgency ? '<div class="item-meta" style="color:#dc3545;font-weight:600">⚠️ Urgent</div>' : ''}
           ${item.hpNote ? '<div class="item-meta" style="color:#856404;background:#fff3cd;padding:8px;border-radius:4px;margin-top:8px">' + item.hpNote + '</div>' : ''}
           ${spNoteHtml(item.spNote)}
@@ -2958,6 +3016,7 @@
         html += `<div class="item">
           <div class="item-header"><div class="item-title">${item.memberName || item.member || 'N/A'}</div></div>
           <div class="item-meta">${item.office || 'N/A'} - ${item.ward || 'N/A'}</div>
+          ${routeLine('ordination', 1)}
           ${item.urgency ? '<div class="item-meta" style="color:#dc3545;font-weight:600">⚠️ Urgent</div>' : ''}
           ${spNoteHtml(item.spNote)}
           <div class="item-actions">
@@ -3070,7 +3129,7 @@
 
       items.forEach(item => {
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#5865F2;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)} <span style="color:#666;font-weight:400;">(please verify with him)</span>${gcalLinkHtml('Ordination — ' + (item.displayText || '').split(' has been')[0], item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)} <span style="color:#666;font-weight:400;">(please verify with him)</span>${gcalLinkHtml('Ordination — ' + (item.displayText || '').split(' has been')[0], item.preferredOrdinationDate)}</div>` : '';
 
         html += `<div class="item" id="item-${item.actionId}">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText) || 'N/A'}</div></div>
@@ -3438,7 +3497,7 @@
 
       items.forEach(item => {
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#5865F2;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
         const assignedInfo = item.isCC
           ? `<div class="item-meta" style="color:#888;font-style:italic;">CC'd${item.assignedToNames ? ' — assigned to ' + escapeHtmlDisplay(item.assignedToNames) : ''} — you may also schedule this interview</div>`
           : (item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '');
@@ -3675,7 +3734,7 @@
               <button class="btn btn-primary" onclick="assignSettingApart('${item.actionId}', this, true)">Schedule &amp; Assign</button>
             </div>
             <div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px;width:100%;">
-              <span onclick="toggleSaRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#5865F2;user-select:none;">
+              <span onclick="toggleSaRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#1a6159;user-select:none;">
                 <span id="saRecordCaret_${item.actionId}">▸</span> Already done?
               </span>
               <div id="saRecord_${item.actionId}" style="display:none;margin-top:8px;">
@@ -3851,7 +3910,7 @@
              <button class="btn btn-danger btn-sm" onclick="recordExtendAssignResponse('${item.actionId}', 'declined', this)">✗ Declined</button>`;
         const recordResponseBlock = `
           <div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px;">
-            <span onclick="toggleExtAssignRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#5865F2;user-select:none;">
+            <span onclick="toggleExtAssignRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#1a6159;user-select:none;">
               <span id="extAssignCaret_${item.actionId}">▸</span> Record response from member
             </span>
             <div id="extAssignRecord_${item.actionId}" style="display:none;margin-top:8px;">
@@ -3981,7 +4040,7 @@
         const apptText = apptMatch ? apptMatch[1].trim() : '';
         const apptInfo = apptText ? `<div class="item-meta" style="color:#28a745;font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${gcalLinkHtml(item.displayText, apptText)}</div>` : '';
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#5865F2;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
 
         html += `<div class="item">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText) || 'N/A'}</div></div>
@@ -4005,7 +4064,7 @@
 
       items.forEach(item => {
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#5865F2;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}${gcalLinkHtml(item.displayText, item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}${gcalLinkHtml(item.displayText, item.preferredOrdinationDate)}</div>` : '';
         const instructionText = item.notes
           ? `<div class="item-meta" style="font-size:13px;color:#555;line-height:1.5;margin-bottom:4px;">${escapeHtmlDisplay(item.notes)}</div>` : '';
 
@@ -4673,7 +4732,7 @@
                         : '📋 Calling';
         const titleLine = `${escapeHtmlDisplay(item.member || 'N/A')} — ${escapeHtmlDisplay(item.calling || 'N/A')}${item.ward ? ' (' + escapeHtmlDisplay(item.ward) + ')' : ''}`;
 
-        const barColor = opposedCount > 0 ? '#dc3545' : (pct >= 100 ? '#28a745' : '#5865F2');
+        const barColor = opposedCount > 0 ? '#dc3545' : (pct >= 100 ? '#28a745' : '#1a6159');
         const progressBar = `
           <div style="display:flex;align-items:center;gap:8px;margin:6px 0;">
             <div style="flex:1;height:6px;background:#e8e8e8;border-radius:3px;overflow:hidden;">
@@ -4705,7 +4764,7 @@
               </div>`;
             });
             waitingBlock += `<div style="margin-top:6px;">
-              <div onclick="toggleRecordBlock('${rid}')" style="cursor:pointer;color:#5865F2;font-size:13px;font-weight:600;user-select:none;">
+              <div onclick="toggleRecordBlock('${rid}')" style="cursor:pointer;color:#1a6159;font-size:13px;font-weight:600;user-select:none;">
                 <span id="record-chevron-${rid}">${_recordOpen[rid] ? '▾' : '▸'}</span> ✎ Record a verbal ${recordVerb}
               </div>
               <div id="record-body-${rid}" style="display:${_recordOpen[rid] ? '' : 'none'};margin-top:4px;">${rows}</div>
@@ -7609,7 +7668,7 @@
       const k = _msHistKey(sheet, ts), id = 'msh_' + k.replace(/[^A-Za-z0-9]/g, '');
       const open = !!_msHistoryOpen[k];
       return `<div class="ms-history">
-        <div class="ms-phase-label" style="cursor:pointer;color:#5865F2;" onclick="toggleMsHistory('${sheet}','${escapeHtml(String(ts))}','${id}')">📜 History — who did what, and when ${open ? '▾' : '▸'}</div>
+        <div class="ms-phase-label" style="cursor:pointer;color:#1a6159;" onclick="toggleMsHistory('${sheet}','${escapeHtml(String(ts))}','${id}')">📜 History — who did what, and when ${open ? '▾' : '▸'}</div>
         <div id="${id}" style="display:${open ? '' : 'none'}">${open ? msHistoryBody(k) : ''}</div>
       </div>`;
     }
