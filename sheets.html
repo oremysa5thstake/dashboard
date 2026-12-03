@@ -617,16 +617,62 @@ function dateEditor(cell, onRendered, success, cancel) {
   input.type = (cur && !asDate) ? 'text' : 'date';
   input.value = input.type === 'date' ? asDate : String(cur || '');
   input.style.cssText = 'width:100%;box-sizing:border-box;font-size:13px;padding:3px;';
-  let done = false;
-  const finish = () => { if (done) return; done = true; success(input.value); };
-  input.addEventListener('change', () => { if (input.type === 'date') finish(); });
+  let done = false, typed = false;
+  const finish = () => {
+    if (done) return; done = true;
+    // A half-typed year ("0002-11-27") is a valid date to the browser. Refuse it rather than save it.
+    if (input.type === 'date' && input.value && parseDateOrText(input.value) === null) {
+      toast('That date does not look right — the year is ' + input.value.slice(0, 4), 'err'); cancel(); return;
+    }
+    success(input.value);
+  };
+  // The browser fires `change` after every keystroke once the box holds a valid date, so typing
+  // 11/27/2026 used to save year 0002, then 0020, then 0202 (2026-12-02). Picking from the
+  // calendar still saves at once; typing saves on Enter or on leaving the cell.
+  input.addEventListener('change', () => { if (input.type === 'date' && !typed) finish(); });
   input.addEventListener('blur', finish);
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); finish(); }
     else if (e.key === 'Escape') { done = true; cancel(); }
+    else if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') typed = true;
   });
   onRendered(() => { input.focus(); if (input.type === 'text') input.select(); });
   return input;
+}
+
+/**
+ * Sustained and Date Ordained on the Ordinations grid hold a date OR a word ("Done"), so they get a
+ * text box that understands dates — 11/29/2026, 11/29/26, 11/29 — with a calendar button beside it.
+ * Saves on Enter or on leaving the cell; anything that is neither a date nor a word is refused.
+ */
+function dateOrTextEditor(cell, onRendered, success, cancel) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;gap:2px;width:100%;height:100%;align-items:center;';
+  const input = document.createElement('input');
+  input.type = 'text'; input.placeholder = 'm/d/yyyy or Done';
+  input.value = showDate(cell.getValue());
+  input.style.cssText = 'flex:1;min-width:0;box-sizing:border-box;font-size:13px;padding:3px;height:auto;border-radius:4px;';
+  const pick = document.createElement('input');
+  pick.type = 'date'; pick.tabIndex = -1; pick.title = 'Pick a date';
+  pick.value = toDateInput(cell.getValue());
+  pick.style.cssText = 'flex:none;width:22px;padding:0;border:0;background:none;color:transparent;cursor:pointer;';
+  wrap.append(input, pick);
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    const v = parseDateOrText(input.value);
+    if (v === null) { done = true; toast('Enter a date like 11/29/2026, or a word like Done', 'err'); cancel(); return; }
+    done = true; success(v);
+  };
+  pick.addEventListener('change', () => { if (pick.value) { input.value = showDate(pick.value); finish(); } });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(); }
+    else if (e.key === 'Escape') { done = true; cancel(); }
+  });
+  // Leaving the text box for the calendar button is not leaving the cell.
+  wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) setTimeout(() => { if (!wrap.contains(document.activeElement)) finish(); }, 0); });
+  onRendered(() => { input.focus(); input.select(); });
+  return wrap;
 }
 
 /**
@@ -736,8 +782,39 @@ function varsityDetectedFormatter(c) {
 }
 
 /** Checks the server makes, made here first so a queued edit cannot be silently refused. */
+// ── Dates in the Ordinations grid (2026-12-03) ─────────────────────────────
+// Shown as 11/29/2026, the way the Google Sheet shows them; stored and sent as 2026-11-29.
+const PO_DATE_FIELDS = { bishop_interview_date: 1, bishop_submission_date: 1, anticipated_sustaining_date: 1,
+  preferred_ordination_date: 1, sustained: 1, ordained_at: 1, ordainer_birthdate: 1, ratified: 1 };
+
+/** What someone typed → '2026-11-29', or the text itself when it has no digits ("Done"), or null
+ *  when it is neither. Reads 11/29/2026, 11/29/26, 11-29-2026, 11/29 (this year) and 2026-11-29. */
+function parseDateOrText(raw) {
+  const t = String(raw == null ? '' : raw).trim();
+  if (!t) return '';
+  if (!/\d/.test(t)) return t;
+  let y, m, d, x;
+  if ((x = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = t.match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2}|\d{4}))?$/))) {
+    m = +x[1]; d = +x[2];
+    y = x[3] === undefined ? new Date().getFullYear() : (x[3].length === 2 ? 2000 + +x[3] : +x[3]);
+  } else return null;
+  const dt = new Date(y, m - 1, d);
+  if (y < 1900 || y > 2100 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  const p = n => String(n).padStart(2, '0');
+  return y + '-' + p(m) + '-' + p(d);
+}
+/** '2026-11-29' → '11/29/2026'; anything else is shown as it is. */
+function showDate(v) {
+  const x = String(v == null ? '' : v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return x ? (+x[2]) + '/' + (+x[3]) + '/' + x[1] : String(v == null ? '' : v);
+}
+const poDateFormatter = cell => esc(showDate(cell.getValue()));
+
 function gridValidate(gridName, field, value, row) {
   const v = String(value == null ? '' : value).trim();
+  if (gridName === 'ordinations' && PO_DATE_FIELDS[field] && v && parseDateOrText(v) === null)
+    return 'Enter a date like 11/29/2026' + (field === 'sustained' || field === 'ordained_at' ? ', or a word like Done' : '') + ': ' + v;
   if (gridName === 'roster' && field === 'slack_id' && v) {
     if (!/^U[A-Z0-9]{6,}$/.test(v)) return 'That does not look like a Slack ID (they start with U): ' + v;
     const dup = grid && grid.getData().find(r => String(r._key) !== String(row._key) && String(r.slack_id || '').trim() === v
@@ -1714,12 +1791,12 @@ const TABS = {
       edG({ title: 'Submitted By', field: 'submitted_by', minWidth: 145 }, 'ordinations'),
       edG({ title: 'Priority', field: 'urgency', width: 104 }, 'ordinations',
           'list', { values: ['', 'Standard', 'Urgent', 'Paused', 'Canceled'] }),
-      edG({ title: 'Bishop Interview', field: 'bishop_interview_date', width: 130 }, 'ordinations', dateEditor),
-      edG({ title: 'Bishop Submitted', field: 'bishop_submission_date', width: 132 }, 'ordinations', dateEditor),
+      edG({ title: 'Bishop Interview', field: 'bishop_interview_date', width: 130, formatter: poDateFormatter }, 'ordinations', dateEditor),
+      edG({ title: 'Bishop Submitted', field: 'bishop_submission_date', width: 132, formatter: poDateFormatter }, 'ordinations', dateEditor),
       // Free text, not a date: this column holds "HP Calling" as often as a date.
       edG({ title: 'Stake Interview', field: 'stake_interview_at', width: 130 }, 'ordinations'),
-      edG({ title: 'Anticipated Sustaining', field: 'anticipated_sustaining_date', width: 152 }, 'ordinations', dateEditor),
-      edG({ title: 'Preferred Ordination', field: 'preferred_ordination_date', width: 150 }, 'ordinations', dateEditor),
+      edG({ title: 'Anticipated Sustaining', field: 'anticipated_sustaining_date', width: 152, formatter: poDateFormatter }, 'ordinations', dateEditor),
+      edG({ title: 'Preferred Ordination', field: 'preferred_ordination_date', width: 150, formatter: poDateFormatter }, 'ordinations', dateEditor),
       // Read-only tally of the approver votes in cols L-Z. The workbook fills that block green
       // when every vote is in and every one is a sustain; here the cell itself goes green.
       { title: 'Sustains', field: 'votes', width: 96, hozAlign: 'center',
@@ -1735,8 +1812,9 @@ const TABS = {
         } },
       edG({ title: 'Added to SB', field: 'added_to_stake_business', width: 104, hozAlign: 'center',
             formatter: tickFormatter }, 'ordinations', 'tickCross'),
-      edG({ title: 'Sustained', field: 'sustained', width: 116 }, 'ordinations'),
-      edG({ title: 'Date Ordained', field: 'ordained_at', width: 122 }, 'ordinations', dateEditor),
+      // A date or a word ("Done"): both columns hold either on the sheet.
+      edG({ title: 'Sustained', field: 'sustained', width: 128, formatter: poDateFormatter }, 'ordinations', dateOrTextEditor),
+      edG({ title: 'Date Ordained', field: 'ordained_at', width: 128, formatter: poDateFormatter }, 'ordinations', dateOrTextEditor),
       edG({ title: 'Ordainer', field: 'ordainer', minWidth: 155 , formatter: ordDetailFormatter }, 'ordinations'),
       edG({ title: 'Ordainer Birthdate', field: 'ordainer_birthdate', width: 140 , formatter: ordDetailFormatter }, 'ordinations', dateEditor),
       edG({ title: 'Ordainer MRN', field: 'ordainer_mrn', width: 140 , formatter: ordDetailFormatter }, 'ordinations'),
@@ -1752,7 +1830,7 @@ const TABS = {
             formatter: tickFormatter }, 'ordinations', 'tickCross'),
       edG({ title: 'Delivered', field: 'certificate_delivered', width: 98, hozAlign: 'center',
             formatter: tickFormatter }, 'ordinations', 'tickCross'),
-      edG({ title: 'Ratified', field: 'ratified', width: 110 }, 'ordinations', dateEditor),
+      edG({ title: 'Ratified', field: 'ratified', width: 110, formatter: poDateFormatter }, 'ordinations', dateEditor),
     ],
   },
 
