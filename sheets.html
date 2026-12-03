@@ -44,7 +44,7 @@
     border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;
   }
   .tab:hover{color:#1f2328}
-  .tab.active{color:#1a6159;border-bottom-color:#1a6159}
+  .tab.active{color:#1b3a5c;border-bottom-color:#1b3a5c}
   .tab .n{font-weight:400;opacity:.6;margin-left:5px;font-variant-numeric:tabular-nums}
   .toolbar{
     display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none;
@@ -53,7 +53,7 @@
   input[type=text],select{
     font:inherit;font-size:13px;height:32px;padding:0 8px;border:1px solid #ccd1d6;border-radius:8px;background:#fff;color:#1f2328;
   }
-  input[type=text]:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #1a6159;outline-offset:1px}
+  input[type=text]:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid #1b3a5c;outline-offset:1px}
   input[type=text]{flex:1 1 240px;min-width:150px}
   button{
     font:inherit;font-size:13px;font-weight:500;padding:5px 12px;border-radius:8px;color:#1f2328;
@@ -72,7 +72,7 @@
   .help-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
     border-radius:50%;background:#e2e5e9;color:#555;font-size:12px;font-weight:700;cursor:pointer;
     border:none;padding:0;line-height:1;flex:none}
-  .help-btn:hover,.help-btn:focus-visible{background:#1a6159;color:#fff;outline:none}
+  .help-btn:hover,.help-btn:focus-visible{background:#1b3a5c;color:#fff;outline:none}
   .help-popover{position:fixed;background:#fff;border:1px solid #ddd;border-radius:10px;
     padding:14px 16px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;line-height:1.5;
     color:#333;max-width:380px;min-width:240px;z-index:1100;display:none;max-height:70vh;overflow:auto}
@@ -203,19 +203,19 @@
   .tb-note{font-size:11.5px;color:#888;line-height:1.5;border-top:1px solid #eee;padding-top:8px}
   @media (max-width:820px){ .tb-body{flex-direction:column} .tb-list{border-right:0;border-bottom:1px solid #e2e5e9;max-height:45%} }
   .colwrap{position:relative}
-  /* Settings page (2026-11-30; polished 2026-12-02). One teal accent (#1a6159), a 4px spacing grid,
+  /* Settings page (2026-11-30; polished 2026-12-02). One navy accent (#1b3a5c, matching the dashboard header), a 4px spacing grid,
      four type sizes (15 card title · 14 setting · 13 help · 12 status), three text greys
-     (#1f2328 · #5c6670 · #8a929b). A teal dot marks a setting changed from its default. */
+     (#1f2328 · #5c6670 · #8a929b). A navy dot marks a setting changed from its default. */
   .setpage{height:100%;overflow:auto;padding:24px 16px 48px;color:#1f2328}
   .setpage .inner{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
   .setpage .intro{font-size:13px;color:#5c6670;line-height:20px;margin:0 0 4px}
   .setpage .intro b{font-weight:600;color:#1f2328}
-  .setpage .lnk{border:none;background:none;padding:0;font:inherit;font-weight:500;color:#1a6159;
+  .setpage .lnk{border:none;background:none;padding:0;font:inherit;font-weight:500;color:#1b3a5c;
     text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-  .setpage .lnk:hover{background:none;color:#124640}
+  .setpage .lnk:hover{background:none;color:#132a43}
   .setpage .lnk:focus-visible,.linkrow a:focus-visible,.linkrow .x:focus-visible,.setcard .foot button:focus-visible,
     .setrow select:focus-visible,.setrow input[type=number]:focus-visible,.setrow textarea:focus-visible
-    {outline:2px solid #1a6159;outline-offset:2px}
+    {outline:2px solid #1b3a5c;outline-offset:2px}
   .setcard{background:#fff;border:1px solid #e2e5e9;border-radius:12px;overflow:hidden}
   .setcard h2{font-size:15px;line-height:20px;font-weight:600;color:#1f2328;margin:0;padding:16px 20px 12px;
     border-bottom:1px solid #eef0f2}
@@ -230,7 +230,7 @@
   .setrow .state.ok{color:#1e6b34}.setrow .state.err{color:#b3261e}
   .setrow .hlp{grid-column:1;grid-row:2;font-size:13px;line-height:20px;color:#5c6670;max-width:64ch}
   .setrow .dflt{grid-column:1;grid-row:3;font-size:12px;line-height:16px;color:#8a929b}
-  .setrow.chg::before{content:'';position:absolute;left:8px;top:23px;width:6px;height:6px;border-radius:50%;background:#1a6159}
+  .setrow.chg::before{content:'';position:absolute;left:8px;top:23px;width:6px;height:6px;border-radius:50%;background:#1b3a5c}
   .setrow.wide{grid-template-columns:minmax(0,1fr)}
   .setrow.wide > *{grid-column:1;grid-row:auto;justify-self:stretch;height:auto}
   .setrow.wide .state{justify-self:end}
@@ -247,15 +247,15 @@
   .sw span{position:absolute;inset:0;background:#c9ced4;border-radius:12px;transition:background-color .15s ease-out}
   .sw span::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;
     box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s ease-out}
-  .sw input:checked + span{background:#1a6159}
+  .sw input:checked + span{background:#1b3a5c}
   .sw input:checked + span::after{transform:translateX(16px)}
-  .sw input:focus-visible + span{outline:2px solid #1a6159;outline-offset:2px}
+  .sw input:focus-visible + span{outline:2px solid #1b3a5c;outline-offset:2px}
   .sw input:disabled{cursor:default}.sw input:disabled + span{opacity:.55}
   .onoff{order:-1;font-size:13px;color:#5c6670;min-width:24px;text-align:right}
   .linkrow{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #eef0f2;font-size:13px;line-height:20px}
   .linkrow:last-child{border-bottom:none}
   .linkrow .ln{font-weight:500;font-size:14px;flex:none;max-width:40%}
-  .linkrow a{color:#1a6159;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-underline-offset:2px}
+  .linkrow a{color:#1b3a5c;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-underline-offset:2px}
   .linkrow .none{flex:1;color:#8a929b}
   .linkrow .x{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:none;
     border-radius:8px;background:none;color:#8a929b;transition:color .15s ease-out,background-color .15s ease-out}
@@ -1915,7 +1915,7 @@ const TAB_HELP = {
     + '<li>The stake presidency, clerks and secretaries can change settings.</li>'
     + '<li>The values are kept on the <b>Settings</b> tab of the Google Sheet — that is the backup, and editing there works too.</li>'
     + '<li>Every change can be undone from the dashboard’s Undo list, like any Sheet Views edit.</li>'
-    + '<li>A teal dot beside a setting means it has been changed from its default; the default is shown under it.</li></ul>'
+    + '<li>A blue dot beside a setting means it has been changed from its default; the default is shown under it.</li></ul>'
     + '<p><b>Show the sheet</b>, at the top of the page, opens the Settings tab as a plain grid.</p>' },
   settingsSheet: { title: 'Settings sheet', body:
     '<p>The <b>Settings</b> tab of the Google Sheet, row for row. Columns A/B are the settings; C/D are the dashboard message and the stake links.</p>'

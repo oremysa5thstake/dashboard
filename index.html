@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Orem YSA 5th Stake Task Center">
-  <meta name="theme-color" content="#18453f">
+  <meta name="theme-color" content="#1b3a5c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Stake Tasks">
@@ -17,15 +17,15 @@
   <link rel="alternate icon" type="image/png" href="icon-dashboard.png">
 
   <style>
-    /* Redesigned 2026-12-02 (unslop pass): paper neutrals, one teal accent (#1a6159, shared with Sheet Views),
+    /* Redesigned 2026-12-02 (unslop pass): paper neutrals, navy (#1b3a5c) for the header, links and highlights; charcoal (#2b3138) for action buttons; bright blue only in the approval sections,
        hairline borders instead of shadows. Ink #1d2125 · secondary #586069 · muted #868e96 · line #e2e4e7.
        Canary (CC'd) and pink (Awaiting Acknowledgement) are the carbon-copy colours — keep them. */
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f3f1;color:#1d2125;line-height:1.5}
-    button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #1a6159;outline-offset:2px}
+    button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #1b3a5c;outline-offset:2px}
     .container{max-width:900px;margin:0 auto;padding:16px}
-    /* Page header: a solid deep-teal band, so it reads as the top of the page rather than another card. */
-    header{background:#18453f;color:#fff;padding:22px 24px;margin-bottom:16px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px 16px}
+    /* Page header: a solid navy band, so it reads as the top of the page rather than another card. */
+    header{background:#1b3a5c;color:#fff;padding:22px 24px;margin-bottom:16px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px 16px}
     header h1{font-size:26px;line-height:32px;font-weight:600}
     .header-title{display:flex;flex-direction:column;gap:2px}
     .header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -34,12 +34,12 @@
     .header-btn:hover{background:rgba(255,255,255,.2)}
     .header-btn:disabled{opacity:.5;cursor:not-allowed}
     .loading{text-align:center;padding:60px 20px;color:#666}
-    .spinner{width:40px;height:40px;border:3px solid #e2e4e7;border-top-color:#1a6159;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px}
+    .spinner{width:40px;height:40px;border:3px solid #e2e4e7;border-top-color:#1b3a5c;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px}
     @keyframes spin{to{transform:rotate(360deg)}}
-    /* The counts of what is waiting on you: one teal bar, each count still jumps to its section. */
-    .summary-bar{display:flex;gap:4px 8px;margin-bottom:12px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:#e6f0ee}
-    .summary-card{display:flex;align-items:baseline;gap:6px;padding:4px 8px;border-radius:8px;cursor:pointer;color:#124640;transition:background-color .15s ease-out}
-    .summary-card:hover{background:rgba(26,97,89,.12)}
+    /* The counts of what is waiting on you: one navy-tinted bar, each count still jumps to its section. */
+    .summary-bar{display:flex;gap:4px 8px;margin-bottom:12px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:#e8eef5}
+    .summary-card{display:flex;align-items:baseline;gap:6px;padding:4px 8px;border-radius:8px;cursor:pointer;color:#132a43;transition:background-color .15s ease-out}
+    .summary-card:hover{background:rgba(27,58,92,.12)}
     .summary-card .number{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
     .summary-card .label{font-size:14px}
     .summary-card.urgent .number{font-weight:700}
@@ -64,12 +64,13 @@
     .item-meta{font-size:13px;color:#586069;margin-bottom:10px}
     .item-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .btn{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:500;font-family:inherit;cursor:pointer;border:1px solid transparent;display:inline-flex;align-items:center;gap:5px;text-decoration:none;transition:background-color .15s ease-out,border-color .15s ease-out}
-    .btn-primary{background:#1a6159;color:#fff;border-color:#1a6159}
-    .btn-primary:hover{background:#124640;border-color:#124640}
-    /* Approve / Sustain / Done: the one strong colour. Concerns and destructive buttons are quiet outlines
+    .btn-primary{background:#2b3138;color:#fff;border-color:#2b3138}
+    .btn-primary:hover{background:#1d2125;border-color:#1d2125}
+    /* Approve / Sustain / Done outside the approval sections: charcoal. Blue belongs to Calling Approvals and
+       Priesthood Ordinations only (see .voting-section). Concerns and destructive buttons are quiet outlines
        whose text colour carries the meaning (amber, red). */
-    .btn-success{background:#1a6159;color:#fff;border-color:#1a6159}
-    .btn-success:hover{background:#124640;border-color:#124640}
+    .btn-success{background:#2b3138;color:#fff;border-color:#2b3138}
+    .btn-success:hover{background:#1d2125;border-color:#1d2125}
     .btn-warning{background:#fff;color:#7d4c00;border-color:#e2e4e7}
     .btn-warning:hover{background:#fcf3dd;border-color:#efd9a6}
     .btn-danger{background:#fff;color:#b3261e;border-color:#e2e4e7}
@@ -130,11 +131,11 @@
     .route li+li::before{content:'';width:16px;height:1px;background:#e2e4e7;margin:0 6px}
     .route i{width:6px;height:6px;border-radius:50%;border:1px solid #868e96;flex:none}
     .route .done i{background:#868e96}
-    .route .now{color:#124640;font-weight:600}
-    .route .now i{width:8px;height:8px;background:#1a6159;border-color:#1a6159}
+    .route .now{color:#132a43;font-weight:600}
+    .route .now i{width:8px;height:8px;background:#1b3a5c;border-color:#1b3a5c}
     .route-short{display:none;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:#868e96;cursor:default}
-    .route-short::before{content:'';width:8px;height:8px;border-radius:50%;background:#1a6159}
-    .route-short b{color:#124640;font-weight:600}
+    .route-short::before{content:'';width:8px;height:8px;border-radius:50%;background:#1b3a5c}
+    .route-short b{color:#132a43;font-weight:600}
     @media(max-width:600px){.route{display:none}.route-short{display:flex}}
     .settings-label{font-weight:600;font-size:14px;margin-bottom:8px;color:#333}
     .btn-sm{padding:5px 10px;font-size:12px}
@@ -151,12 +152,12 @@
     .form-group{margin-bottom:16px}
     .form-label{display:block;margin-bottom:6px;font-weight:500;font-size:13px;color:#333}
     .form-select{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff}
-    .form-select:focus{outline:none;border-color:#1a6159}
+    .form-select:focus{outline:none;border-color:#1b3a5c}
     .form-textarea{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;resize:vertical;min-height:80px}
-    .form-textarea:focus{outline:none;border-color:#1a6159}
+    .form-textarea:focus{outline:none;border-color:#1b3a5c}
     .form-input{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff}
-    .form-input:focus{outline:none;border-color:#1a6159}
-    .dashboard-message{background:#e6f0ee;border:1px solid #c7ddd9;border-radius:10px;padding:12px 16px;margin-bottom:12px;color:#124640;font-size:14px;line-height:1.5}
+    .form-input:focus{outline:none;border-color:#1b3a5c}
+    .dashboard-message{background:#e8eef5;border:1px solid #c9d6e4;border-radius:10px;padding:12px 16px;margin-bottom:12px;color:#132a43;font-size:14px;line-height:1.5}
     .stake-links{background:#fff;border:1px solid #e2e4e7;border-radius:14px;margin-bottom:12px;overflow:hidden}
     .stake-links-header{padding:14px 20px;background:#fff;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background-color .15s ease-out}
     .stake-links-header:hover{background:#fafafa}
@@ -166,17 +167,17 @@
     .stake-link{background:#fff;color:#1d2125;border:1px solid #e2e4e7;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:500;transition:background-color .15s ease-out}
     .stake-link::after{content:' ↗';color:#868e96}
     .stake-link:hover{background:#f4f5f6}
-    .stake-link-planner{flex-basis:100%;background:#e6f0ee;border-color:#b9d3cf;color:#124640;display:inline-flex;align-items:center;gap:6px;justify-content:center;padding:10px 16px;font-weight:600}
-    .stake-link-planner:hover{background:#d9e8e5}
+    .stake-link-planner{flex-basis:100%;background:#e8eef5;border-color:#c3d1e0;color:#132a43;display:inline-flex;align-items:center;gap:6px;justify-content:center;padding:10px 16px;font-weight:600}
+    .stake-link-planner:hover{background:#dbe4ee}
     .settings-group{margin-bottom:20px}
     .settings-label{font-weight:600;font-size:14px;margin-bottom:8px;color:#333}
     .radio-group{display:flex;gap:8px;flex-wrap:wrap}
     .radio-option{padding:8px 14px;border:1px solid #ddd;border-radius:6px;font-size:13px;cursor:pointer;transition:all .2s;background:#fff}
-    .radio-option:hover{background:#f5f5f5;border-color:#1a6159}
-    .radio-option.selected{background:#1a6159;color:#fff;border-color:#1a6159}
+    .radio-option:hover{background:#f5f5f5;border-color:#1b3a5c}
+    .radio-option.selected{background:#1b3a5c;color:#fff;border-color:#1b3a5c}
     @media(max-width:600px){.container{padding:12px}header{align-items:flex-start;padding:18px 16px}header h1{font-size:22px;line-height:28px}.header-right{width:100%}}
     .help-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:none;color:#868e96;font-size:12px;font-weight:600;cursor:pointer;border:1px solid #d5d8dc;padding:0;line-height:1;transition:background-color .15s ease-out,color .15s ease-out;flex-shrink:0;font-family:inherit}
-    .help-btn:hover{background:#1a6159;border-color:#1a6159;color:#fff}
+    .help-btn:hover{background:#1b3a5c;border-color:#1b3a5c;color:#fff}
     .help-popover{position:fixed;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 16px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;line-height:1.5;color:#333;max-width:320px;min-width:240px;z-index:1100;display:none}
     .help-popover.show{display:block}
     .help-popover h4{font-size:14px;margin-bottom:8px;color:#1a1a1a;padding-right:22px;font-weight:600}
@@ -187,14 +188,14 @@
     .help-popover-close:hover{color:#333}
     .user-overlay{position:fixed;inset:0;background:#f3f3f1;z-index:2000;display:none;flex-direction:column;overflow:hidden}
     .user-overlay.open{display:flex}
-    .user-overlay-header{background:#1a6159;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+    .user-overlay-header{background:#1b3a5c;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;box-shadow:0 2px 4px rgba(0,0,0,.15)}
     .user-overlay-title{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12px}
     .user-overlay-close{background:rgba(255,255,255,.2);color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0}
     .user-overlay-close:hover{background:rgba(255,255,255,.3)}
     .user-overlay-content{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
     .calling-controls{margin-top:8px;padding-top:8px;border-top:1px dashed #e0e0e0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
     .calling-controls .label{color:#666;font-style:italic}
-    .calling-controls .btn-cc{background:none;border:none;cursor:pointer;font-size:12px;padding:2px 6px;border-radius:3px;color:#1a6159}
+    .calling-controls .btn-cc{background:none;border:none;cursor:pointer;font-size:12px;padding:2px 6px;border-radius:3px;color:#1b3a5c}
     .calling-controls .btn-cc:hover{background:#f0f0f0;text-decoration:underline}
     .calling-controls .btn-cc.danger{color:#c0392b}
     .calling-controls .badge{padding:2px 8px;border-radius:10px;font-weight:600;font-size:11px}
@@ -215,14 +216,14 @@
     .ms-card-sub{font-size:12px;color:#777;margin-top:2px}
     .ms-tags{display:flex;gap:6px;flex-shrink:0}
     .ms-tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:9px}
-    .ms-tag.calling{background:#e6f0ee;color:#124640}
+    .ms-tag.calling{background:#e8eef5;color:#132a43}
     .ms-tag.ord{background:#e0f3e6;color:#1f7a3d}
     .ms-card-body{padding:0 16px 12px;border-top:1px solid #eee;display:none}
     .ms-card-body.open{display:block}
     .ms-track-title{font-weight:700;font-size:13px;margin:12px 0 4px;color:#444}
     .ms-phase{margin:8px 0;padding:8px 10px;border-left:3px solid #ddd;background:#fafafa;border-radius:0 6px 6px 0}
     .ms-phase.complete{border-left-color:#28a745}
-    .ms-phase.current{border-left-color:#1a6159}
+    .ms-phase.current{border-left-color:#1b3a5c}
     .ms-phase-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#888;margin-bottom:4px}
     .ms-step{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0}
     .ms-step .lbl{color:#555}
@@ -234,8 +235,8 @@
     .ms-step.ms-edit{align-items:center;flex-wrap:wrap}
     .ms-edit-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
     .ms-edit-ctl input{padding:5px 8px;border:1px solid #ccc;border-radius:6px;font-size:13px;max-width:160px}
-    .ms-step .btn-cc{background:none;border:1px solid #1a6159;cursor:pointer;font-size:12px;padding:3px 9px;border-radius:5px;color:#1a6159}
-    .ms-step .btn-cc:hover{background:#e6f0ee}
+    .ms-step .btn-cc{background:none;border:1px solid #1b3a5c;cursor:pointer;font-size:12px;padding:3px 9px;border-radius:5px;color:#1b3a5c}
+    .ms-step .btn-cc:hover{background:#e8eef5}
     .ms-step .btn-cc.danger{border-color:#c0392b;color:#c0392b}
     .ms-empty{color:#999;font-size:13px;padding:20px;text-align:center}
     .ms-ward-label{flex:1;min-width:140px;padding:9px 12px;background:#fff;border:1px solid #ccc;border-radius:8px;font-size:14px;color:#333;display:flex;align-items:center}
@@ -261,7 +262,7 @@
     /* Member Status track (2026-10-22) */
     .mt-phase{margin:6px 0;border-left:3px solid #d9dbe8;padding:2px 0 2px 10px}
     .mt-phase.mt-done{border-left-color:#9fd4ae}
-    .mt-phase.mt-current{border-left-color:#1a6159;background:#f1f7f6;border-radius:0 6px 6px 0}
+    .mt-phase.mt-current{border-left-color:#1b3a5c;background:#f2f5f9;border-radius:0 6px 6px 0}
     .mt-phase.mt-future{opacity:.7}
     .mt-phase-head{cursor:pointer;font-weight:600;font-size:13px;padding:4px 0;user-select:none}
     .mt-sum{font-weight:400;color:#666}
@@ -287,20 +288,20 @@
     .tw-card{position:relative;background:#fff;color:#222;border-radius:14px;max-width:560px;width:100%;padding:26px 24px 18px;box-shadow:0 18px 50px rgba(0,0,0,.3);line-height:1.5}
     .tw-card h2{font-size:22px;margin:2px 0 8px;text-wrap:balance}
     .tw-card h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:16px 0 8px}
-    .tw-eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#1a6159}
+    .tw-eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#1b3a5c}
     .tw-lead{font-size:15px;color:#333;margin:0}
     .tw-note{background:#fff7e0;border:1px solid #f1dfa6;border-radius:8px;padding:8px 10px;font-size:13px;margin:12px 0 0}
     .tw-does{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
     .tw-does li{display:flex;gap:10px;align-items:flex-start}
     .tw-ic{width:22px;flex-shrink:0;text-align:center}
-    .tw-tips{margin-top:16px;padding:12px;background:#f1f7f6;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#333}
+    .tw-tips{margin-top:16px;padding:12px;background:#f2f5f9;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#333}
     .tw-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
     .tw-actions .btn{flex:1 1 auto}
     .tw-later{display:block;margin:12px auto 0;background:none;border:none;color:#777;font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit}
     .tw-x{position:absolute;top:8px;right:10px;background:none;border:none;font-size:24px;line-height:1;color:#999;cursor:pointer;width:30px;height:30px;font-family:inherit}
     .tw-x:hover{color:#333}
     .tour-shade{position:fixed;inset:0;z-index:10040;background:transparent}
-    .tour-ring{position:fixed;z-index:10041;border-radius:10px;box-shadow:0 0 0 3px #1a6159,0 0 0 9999px rgba(20,22,40,.55);pointer-events:none;transition:all .25s ease}
+    .tour-ring{position:fixed;z-index:10041;border-radius:10px;box-shadow:0 0 0 3px #1b3a5c,0 0 0 9999px rgba(20,22,40,.55);pointer-events:none;transition:all .25s ease}
     .tour-tip{position:fixed;z-index:10042;background:#fff;color:#222;border-radius:12px;padding:14px 16px 12px;box-shadow:0 12px 34px rgba(0,0,0,.3);font-size:14px;line-height:1.5;transition:top .25s ease,left .25s ease}
     .tour-tip h4{font-size:15px;margin:2px 0 6px}
     .tour-count{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.06em}
@@ -308,7 +309,7 @@
     .tour-skip{background:none;border:none;color:#777;font-size:12px;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit}
     @media (prefers-reduced-motion: reduce){.tour-ring,.tour-tip{transition:none}}
     .tour-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:22px 0 8px;padding-top:14px;border-top:1px solid #e4e4e8}
-    .tour-link{background:none;border:none;color:#124640;font-size:13px;cursor:pointer;padding:4px 2px;font-family:inherit}
+    .tour-link{background:none;border:none;color:#132a43;font-size:13px;cursor:pointer;padding:4px 2px;font-family:inherit}
     .tour-link:hover{text-decoration:underline}
     .demo-guide{position:fixed;right:12px;z-index:990;width:min(320px,calc(100vw - 24px));background:#fff;color:#222;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13px;line-height:1.45;max-height:55vh;overflow-y:auto}
     .demo-guide .dg-head{display:flex;align-items:center;padding:10px 12px 4px;font-size:14px}
@@ -318,10 +319,10 @@
     .demo-guide li.done{color:#2e7d32}
     .demo-guide li.done b{font-weight:500;text-decoration:line-through}
     .dg-mark{width:20px;height:20px;flex-shrink:0;border-radius:50%;background:#eee;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-    .demo-guide li.next .dg-mark{background:#1a6159;color:#fff}
+    .demo-guide li.next .dg-mark{background:#1b3a5c;color:#fff}
     .demo-guide li.done .dg-mark{background:#e3f3e4;color:#2e7d32}
     .demo-guide.dg-pill{width:auto;overflow:visible;border-radius:999px}
-    .dg-pill button{background:#1a6159;color:#fff;border:none;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+    .dg-pill button{background:#1b3a5c;color:#fff;border:none;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
     .dg-how{font-size:12px;color:#555;margin-top:2px}
     .dg-foot{padding:6px 12px 12px;font-size:12px;color:#666;border-top:1px solid #eee;margin-top:8px;padding-top:8px}
   </style>
@@ -2673,7 +2674,7 @@
       const hp = list.map(it => it.hpNote).filter(Boolean)[0] || '';
       return `<div class="item">
         <div class="item-header"><div class="item-title">${escapeHtmlDisplay(first.memberName || 'N/A')}
-          <span style="display:inline-block;background:#1a6159;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:3px;margin-left:8px;vertical-align:middle">${list.length} callings</span></div></div>
+          <span style="display:inline-block;background:#1b3a5c;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:3px;margin-left:8px;vertical-align:middle">${list.length} callings</span></div></div>
         ${lines}
         <div class="item-meta" style="color:#666;font-style:italic;">Approved together — one approval covers all ${list.length}.</div>
         ${routeLine('calling', 0)}
@@ -3133,7 +3134,7 @@
 
       items.forEach(item => {
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)} <span style="color:#666;font-weight:400;">(please verify with him)</span>${gcalLinkHtml('Ordination — ' + (item.displayText || '').split(' has been')[0], item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1b3a5c;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)} <span style="color:#666;font-weight:400;">(please verify with him)</span>${gcalLinkHtml('Ordination — ' + (item.displayText || '').split(' has been')[0], item.preferredOrdinationDate)}</div>` : '';
 
         html += `<div class="item" id="item-${item.actionId}">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText) || 'N/A'}</div></div>
@@ -3501,7 +3502,7 @@
 
       items.forEach(item => {
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1b3a5c;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
         const assignedInfo = item.isCC
           ? `<div class="item-meta" style="color:#888;font-style:italic;">CC'd${item.assignedToNames ? ' — assigned to ' + escapeHtmlDisplay(item.assignedToNames) : ''} — you may also schedule this interview</div>`
           : (item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '');
@@ -3738,7 +3739,7 @@
               <button class="btn btn-primary" onclick="assignSettingApart('${item.actionId}', this, true)">Schedule &amp; Assign</button>
             </div>
             <div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px;width:100%;">
-              <span onclick="toggleSaRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#1a6159;user-select:none;">
+              <span onclick="toggleSaRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#1b3a5c;user-select:none;">
                 <span id="saRecordCaret_${item.actionId}">▸</span> Already done?
               </span>
               <div id="saRecord_${item.actionId}" style="display:none;margin-top:8px;">
@@ -3914,7 +3915,7 @@
              <button class="btn btn-danger btn-sm" onclick="recordExtendAssignResponse('${item.actionId}', 'declined', this)">✗ Declined</button>`;
         const recordResponseBlock = `
           <div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px;">
-            <span onclick="toggleExtAssignRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#1a6159;user-select:none;">
+            <span onclick="toggleExtAssignRecord('${item.actionId}')" style="cursor:pointer;font-size:13px;color:#1b3a5c;user-select:none;">
               <span id="extAssignCaret_${item.actionId}">▸</span> Record response from member
             </span>
             <div id="extAssignRecord_${item.actionId}" style="display:none;margin-top:8px;">
@@ -4044,7 +4045,7 @@
         const apptText = apptMatch ? apptMatch[1].trim() : '';
         const apptInfo = apptText ? `<div class="item-meta" style="color:#28a745;font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${gcalLinkHtml(item.displayText, apptText)}</div>` : '';
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1b3a5c;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
 
         html += `<div class="item">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText) || 'N/A'}</div></div>
@@ -4068,7 +4069,7 @@
 
       items.forEach(item => {
         const prefDateInfo = item.preferredOrdinationDate
-          ? `<div class="item-meta" style="color:#1a6159;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}${gcalLinkHtml(item.displayText, item.preferredOrdinationDate)}</div>` : '';
+          ? `<div class="item-meta" style="color:#1b3a5c;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}${gcalLinkHtml(item.displayText, item.preferredOrdinationDate)}</div>` : '';
         const instructionText = item.notes
           ? `<div class="item-meta" style="font-size:13px;color:#555;line-height:1.5;margin-bottom:4px;">${escapeHtmlDisplay(item.notes)}</div>` : '';
 
@@ -4736,7 +4737,7 @@
                         : '📋 Calling';
         const titleLine = `${escapeHtmlDisplay(item.member || 'N/A')} — ${escapeHtmlDisplay(item.calling || 'N/A')}${item.ward ? ' (' + escapeHtmlDisplay(item.ward) + ')' : ''}`;
 
-        const barColor = opposedCount > 0 ? '#dc3545' : (pct >= 100 ? '#28a745' : '#1a6159');
+        const barColor = opposedCount > 0 ? '#dc3545' : (pct >= 100 ? '#28a745' : '#1b3a5c');
         const progressBar = `
           <div style="display:flex;align-items:center;gap:8px;margin:6px 0;">
             <div style="flex:1;height:6px;background:#e8e8e8;border-radius:3px;overflow:hidden;">
@@ -4768,7 +4769,7 @@
               </div>`;
             });
             waitingBlock += `<div style="margin-top:6px;">
-              <div onclick="toggleRecordBlock('${rid}')" style="cursor:pointer;color:#1a6159;font-size:13px;font-weight:600;user-select:none;">
+              <div onclick="toggleRecordBlock('${rid}')" style="cursor:pointer;color:#1b3a5c;font-size:13px;font-weight:600;user-select:none;">
                 <span id="record-chevron-${rid}">${_recordOpen[rid] ? '▾' : '▸'}</span> ✎ Record a verbal ${recordVerb}
               </div>
               <div id="record-body-${rid}" style="display:${_recordOpen[rid] ? '' : 'none'};margin-top:4px;">${rows}</div>
@@ -7672,7 +7673,7 @@
       const k = _msHistKey(sheet, ts), id = 'msh_' + k.replace(/[^A-Za-z0-9]/g, '');
       const open = !!_msHistoryOpen[k];
       return `<div class="ms-history">
-        <div class="ms-phase-label" style="cursor:pointer;color:#1a6159;" onclick="toggleMsHistory('${sheet}','${escapeHtml(String(ts))}','${id}')">📜 History — who did what, and when ${open ? '▾' : '▸'}</div>
+        <div class="ms-phase-label" style="cursor:pointer;color:#1b3a5c;" onclick="toggleMsHistory('${sheet}','${escapeHtml(String(ts))}','${id}')">📜 History — who did what, and when ${open ? '▾' : '▸'}</div>
         <div id="${id}" style="display:${open ? '' : 'none'}">${open ? msHistoryBody(k) : ''}</div>
       </div>`;
     }
