@@ -2551,6 +2551,10 @@
         html += renderOrdinationInterviewSchedulesSection(data.ordinationInterviewSchedules, data.stakePresidency || []);
       }
 
+      if (data.sbSpConductItems && data.sbSpConductItems.length > 0) {
+        html += renderSbSpConductSection(data.sbSpConductItems, data.stakePresidency || []);
+      }
+
       if (data.sbReplacementItems && data.sbReplacementItems.length > 0) {
         html += renderSbReplacementSection(data.sbReplacementItems, data.stakePresidency || [], data.highCouncilors || []);
       }
@@ -3607,6 +3611,84 @@
     // somebody and either ask them to confirm, or record that they have already agreed.
     // Both go through setConducting, which closes every open item for that ward and Sunday —
     // including this one — so the task cannot be left behind.
+    // ── The stake presidency conducts in a ward (2026-12-04; CoreSpConduct.js) ───────────────────
+    // The secretaries (CC: the clerks) choose which member conducts — his name then goes into the
+    // ward's Conducting cell and the Sunday report goes to him — or postpone individual items.
+    function renderSbSpConductSection(items, stakePresidency) {
+      const esc = escapeHtmlDisplay;
+      let html = '<div class="section"><div class="section-header expanded" onclick="toggleSection(\'sbSpConduct\')"><div class="section-title">⛪ Stake Presidency Needed to Conduct</div><div class="section-meta">'
+        + helpBtn('sbSpConduct') + '<span class="section-count">' + items.length + '</span><span class="chevron">▼</span></div></div>';
+      html += '<div class="section-content expanded" id="section-sbSpConduct"><div class="section-inner">';
+      items.forEach(item => {
+        const id = item.actionId;
+        const list = (item.spItems || []).map(it => `<li style="margin:4px 0">${esc(it.a || 'Sustain')} — <strong>${esc(it.m)}</strong>, ${esc(it.c)}`
+          + (item.spIsPast ? '' : (it.id
+              ? ` <button class="btn btn-secondary btn-sm" style="margin-left:4px" onclick="sbSpPostponeOpen('${escapeHtml(id)}','${escapeHtml(it.id)}','${escapeHtml(item.spWard)}','${escapeHtml(item.spSunday)}',this)">Postpone…</button>`
+              : ' <span style="color:#868e96;font-size:12px">(postpone from Sheet Views)</span>'))
+          + `<div class="sbsp-pp" id="sbspPP_${escapeHtml(it.id || '')}"></div></li>`).join('');
+        const opts = (stakePresidency || []).map(p => `<option value="${escapeHtmlDisplay(p.id)}">${escapeHtmlDisplay(p.name)}</option>`).join('');
+        html += `<div class="item">
+          <div class="item-header"><div class="item-title">${esc(item.spWard)} — ${esc(item.spDateLabel)}</div></div>
+          <div class="item-meta">A member of the stake presidency conducts this ward's stake business:</div>
+          <ul style="margin:0 0 8px;padding-left:18px;font-size:14px">${list}</ul>
+          ${item.isCC ? '<div class="item-meta" style="color:#868e96;font-style:italic">CC\'d — you may also choose</div>' : ''}
+          ${item.spIsPast
+            ? `<div class="item-actions"><button class="btn btn-secondary" onclick="sbSpDismiss('${escapeHtml(id)}',this)">Dismiss (the Sunday has passed)</button></div>`
+            : `<div class="item-actions" style="flex-wrap:wrap">
+                 <select class="form-select" id="sbspWho_${escapeHtml(id)}" aria-label="Who conducts" style="width:auto;max-width:260px;font-size:13px">
+                   <option value="">Choose a member of the stake presidency…</option>${opts}
+                 </select>
+                 <button class="btn btn-success" onclick="sbSpChoose('${escapeHtml(id)}',this)">Assign</button>
+               </div>
+               <div class="item-meta" style="margin-top:6px">He will get the usual sustaining report task on Sunday morning. If no one is available, postpone the items above.</div>`}
+        </div>`;
+      });
+      return html + '</div></div></div>';
+    }
+    async function sbSpChoose(id, btn) {
+      const sel = document.getElementById('sbspWho_' + id);
+      if (!sel || !sel.value) { showToast('Choose a member of the stake presidency', 'error'); return; }
+      btn.disabled = true; btn.textContent = '…';
+      try {
+        const d = await performAction('sbSpConductChoose', { itemId: id, personId: sel.value });
+        if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
+        const card = btn.closest('.item'); if (card) card.remove();
+        showToast(d.alreadyClosed ? 'Already done' : ('Conducting: ' + d.conducting), 'success');
+        scheduleSilentRefresh();
+      } catch (e) { showToast('Not assigned: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = 'Assign'; }
+    }
+    async function sbSpPostponeOpen(id, rowId, ward, sunday, btn) {
+      const box = document.getElementById('sbspPP_' + rowId);
+      if (!box) return;
+      box.innerHTML = '<em style="font-size:12px">Loading Sundays…</em>';
+      try {
+        const d = await performAction('sbOpenSundays', { kind: 'ward', ward: ward, weeks: 10 });
+        const later = ((d && d.sundays) || []).filter(x => x.available && x.ymd > sunday);
+        if (!later.length) throw new Error('no open Sunday found');
+        box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px">
+            <select class="form-select" id="sbspPPd_${escapeHtml(rowId)}" aria-label="Postpone to" style="width:auto;font-size:13px">${later.map(x => `<option value="${x.ymd}">${escapeHtmlDisplay(x.label)}</option>`).join('')}</select>
+            <button class="btn btn-primary btn-sm" onclick="sbSpPostpone('${escapeHtml(id)}','${escapeHtml(rowId)}',this)">Postpone</button></div>`;
+      } catch (e) { box.innerHTML = '<span style="color:#b3261e;font-size:12px">Could not load Sundays: ' + escapeHtmlDisplay(e.message || String(e)) + '</span>'; }
+    }
+    async function sbSpPostpone(id, rowId, btn) {
+      const sel = document.getElementById('sbspPPd_' + rowId);
+      if (!sel) return;
+      btn.disabled = true; btn.textContent = '…';
+      try {
+        const d = await performAction('sbSpConductPostpone', { itemId: id, rowId: rowId, date: sel.value });
+        if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
+        showToast('Postponed to ' + sel.options[sel.selectedIndex].textContent, 'success');
+        const li = btn.closest('li'); if (li) li.remove();
+        if (d.remaining === 0) { const card = document.querySelector('[id="sbspWho_' + id + '"]'); const c = card && card.closest('.item'); if (c) c.remove(); }
+        scheduleSilentRefresh();
+      } catch (e) { showToast('Not postponed: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = 'Postpone'; }
+    }
+    async function sbSpDismiss(id, btn) {
+      btn.disabled = true;
+      try { await performAction('sbSpConductDismiss', { itemId: id }); const c = btn.closest('.item'); if (c) c.remove(); scheduleSilentRefresh(); }
+      catch (e) { showToast('Error: ' + (e.message || e), 'error'); btn.disabled = false; }
+    }
+
     function renderSbReplacementSection(items, stakePresidency, highCouncilors) {
       let html = '<div class="section"><div class="section-header expanded" onclick="toggleSection(\'sbReplace\')"><div class="section-title">🔁 Stake Business — replacement needed</div><div class="section-meta"><span class="section-count">' + items.length + '</span><span class="chevron">▼</span></div></div>';
       html += '<div class="section-content expanded" id="section-sbReplace"><div class="section-inner">';
@@ -5906,6 +5988,15 @@
           '<ul>' +
           '<li><b>✓ Acknowledge:</b> Removes the item from your dashboard.</li>' +
           '<li><b>Acknowledge All:</b> Clears every completed CC item at once.</li>' +
+          '</ul>'
+      },
+      sbSpConduct: {
+        title: 'Stake Presidency Needed to Conduct',
+        body: '<p>This ward\'s stake business this Sunday includes a sustaining that a member of the stake presidency conducts (a bishop or a bishopric counselor, for example). The ward\'s high councilor has been told; nobody else is asked.</p>' +
+          '<ul>' +
+          '<li><b>Assign:</b> choose who from the stake presidency conducts. His name goes on the stake business document and the assignments, and he gets the usual sustaining report task on Sunday morning, with the clerks and secretaries copied.</li>' +
+          '<li><b>Postpone…:</b> move one item (and the release that goes with it) to a later Sunday when no one is available.</li>' +
+          '<li>Not answered by Sunday morning: the report goes to the stake president, with both counselors.</li>' +
           '</ul>'
       },
       mentions: {
