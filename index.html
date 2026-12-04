@@ -3653,7 +3653,7 @@
         const d = await performAction('sbSpConductChoose', { itemId: id, personId: sel.value });
         if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
         const card = btn.closest('.item'); if (card) card.remove();
-        showToast(d.alreadyClosed ? 'Already done' : ('Conducting: ' + d.conducting), 'success');
+        if (!DEMO_MODE) showToast(d.alreadyClosed ? 'Already done' : ('Conducting: ' + (d.conducting || sel.options[sel.selectedIndex].textContent)), 'success');
         scheduleSilentRefresh();
       } catch (e) { showToast('Not assigned: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = 'Assign'; }
     }
@@ -3677,7 +3677,7 @@
       try {
         const d = await performAction('sbSpConductPostpone', { itemId: id, rowId: rowId, date: sel.value });
         if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
-        showToast('Postponed to ' + sel.options[sel.selectedIndex].textContent, 'success');
+        if (!DEMO_MODE) showToast('Postponed to ' + sel.options[sel.selectedIndex].textContent, 'success');
         const li = btn.closest('li'); if (li) li.remove();
         if (d.remaining === 0) { const card = document.querySelector('[id="sbspWho_' + id + '"]'); const c = card && card.closest('.item'); if (c) c.remove(); }
         scheduleSilentRefresh();
@@ -10519,6 +10519,7 @@
       data.isClerk = true;
       data.isAdmin = true;      // the real backend derives isAdmin = isClerk || isExecSec
       data.stakePresidency = DEMO_SP.map((n, i) => ({ id: 'DEMOSP' + i, name: n }));
+      if (!demoState.spConductDone) data.sbSpConductItems = [demoSbSpConductItem(true)];
       data.highCouncilors = DEMO_HC_NAMES.map((n, i) => ({ id: 'DEMOHC' + i, name: n }));
 
       // ── Stage 0: review before polling starts ──
@@ -10585,6 +10586,16 @@
     // ── Stake Executive Secretary ───────────────────────────────
     // The scheduler: assigns who extends the stake calling, books the appointments, and
     // schedules the ordination interview.
+
+    // ── The stake presidency conducts in a ward (2026-12-04) — the same card the real dashboard shows. ──
+    function demoSbSpConductItem(isCC) {
+      const sun = new Date(); sun.setDate(sun.getDate() + ((7 - sun.getDay()) % 7 || 7));
+      const ymd = sun.getFullYear() + '-' + String(sun.getMonth() + 1).padStart(2, '0') + '-' + String(sun.getDate()).padStart(2, '0');
+      return { actionId: 'DEMO_SBSP' + (isCC ? '_C0' : '_P0'), actionType: 'sb-sp-conduct', isCC: !!isCC,
+        spWard: DEMO_WARD, spDateLabel: sun.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), spSunday: ymd,
+        spItems: [{ m: 'Brigham Ashby', c: 'Bishopric First Counselor', a: 'Sustain', id: 'DEMOSBROW1' }], spIsPast: false };
+    }
+
     function demoBuildDataSecretary() {
       const s = demoState;
       const data = demoBaseData(demoComplete()
@@ -10594,6 +10605,7 @@
       data.isExecSec = true;
       data.isAdmin = true;      // the real backend derives isAdmin = isClerk || isExecSec
       data.stakePresidency = DEMO_SP.map((n, i) => ({ id: 'DEMOSP' + i, name: n }));
+      if (!demoState.spConductDone) data.sbSpConductItems = [demoSbSpConductItem(false)];
       data.highCouncilors = DEMO_HC_NAMES.map((n, i) => ({ id: 'DEMOHC' + i, name: n }));
 
       // ── Stage 2: Schedule/Assign the approved stake calling ──
@@ -10882,6 +10894,17 @@
           showToast('Assigned to ' + who + (s.assignedAppt ? ' for ' + s.assignedAppt : ' (no appointment)') + '. It is now on their dashboard.', 'success');
           break;
         }
+        case 'sbSpConductChoose': {
+          const who = /^DEMOSP\d+$/.test(String(params.personId || '')) ? DEMO_SP[Number(String(params.personId).slice(6))] : DEMO_SP[0];
+          s.spConductDone = true;
+          showToast(who + ' conducts in the ' + DEMO_WARD + '. His name goes on the document, and on Sunday morning he gets the sustaining report task.', 'success');
+          break;
+        }
+        case 'sbSpConductPostpone':
+        case 'sbSpConductDismiss':
+          s.spConductDone = true;
+          showToast(action === 'sbSpConductDismiss' ? 'Closed.' : 'Postponed — in the real dashboard the item moves to that Sunday\'s agenda.', 'success');
+          break;
         case 'recordExtendAssignResponse':
           s.assignedTo = s.assignedTo || DEMO_SP[1];
           s.sadieAccepted = true;
