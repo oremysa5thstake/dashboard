@@ -717,11 +717,14 @@
       if (v.includes('and clerks') && !v.includes('secretar')) return !!(u.isPresidency || u.isClerk);
       return true;
     }
+    // Settings → "Ask which Sunday when a calling is accepted…" (CoreSbChoice.js, 2026-12-04).
+    let _sbAskOnSunday = (function () { try { return localStorage.getItem('sbAskOnSunday') === '1'; } catch (e) { return false; } })();
     function askDay() { return /^(Tuesday|Wednesday|Thursday|Friday|Saturday)$/.test(_sbAskDay) ? _sbAskDay : 'Thursday'; }
     setTimeout(function () {
       fetch(API_URL + '?action=getWorkflowSettings').then(r => r.json()).then(d => {
         if (d && d.success && d.sbAskDay) { _sbAskDay = String(d.sbAskDay); try { localStorage.setItem('sbAskDay', _sbAskDay); } catch (e) {} }
         if (d && d.success && typeof d.setApartPlanBy === 'string') { _setApartPlanBy = d.setApartPlanBy; try { localStorage.setItem('setApartPlanBy', _setApartPlanBy); } catch (e) {} }
+        if (d && d.success && typeof d.sbAskOnSunday === 'boolean') { _sbAskOnSunday = d.sbAskOnSunday; try { localStorage.setItem('sbAskOnSunday', d.sbAskOnSunday ? '1' : '0'); } catch (e) {} }
       }).catch(() => {});
     }, 4000);
     // Per-user link code (lk). Users added after the link freeze must send it with every Apps
@@ -3982,13 +3985,16 @@
     // extend task would, then closes out the Schedule/Assign task.
     async function recordExtendAssignResponse(actionId, response, btn) {
       const label = response === 'declined' ? 'declined' : (response === 'extended' ? 'had their release extended' : 'accepted');
-      if (!confirm('Record that the member ' + label + '?\n\nThis completes this Schedule/Assign task and moves the calling forward exactly as if the assigned extender had reported it.')) return;
+      // On a Sunday the Sunday question doubles as the confirmation; otherwise confirm as before.
+      const sbChoice = response === 'declined' ? undefined : await sbSundayChoice(actionId);
+      if (sbChoice === null) return;
+      if (!sbChoice && !confirm('Record that the member ' + label + '?\n\nThis completes this Schedule/Assign task and moves the calling forward exactly as if the assigned extender had reported it.')) return;
       const itemEl = btn ? btn.closest('.item') : null;
       const sibs = btn ? Array.from(btn.parentElement.querySelectorAll('button')) : [];
       sibs.forEach(b => b.disabled = true);
       setSyncing(true);
       try {
-        await performAction('recordExtendAssignResponse', { itemId: actionId, response: response });
+        await performAction('recordExtendAssignResponse', Object.assign({ itemId: actionId, response: response }, sbChoice || {}));
         if (itemEl) itemEl.remove();
         showToast('Response recorded', 'success');
         scheduleSilentRefresh(800);
@@ -6549,6 +6555,13 @@
       if (_handleActionInFlight.has(inFlightKey)) return; // ignore double-tap
       _handleActionInFlight.add(inFlightKey);
 
+      // On a Sunday, ask which Sunday it is read (or whether it was already sustained today).
+      if (action === 'accepted' || action === 'extended' || action === 'ccComplete') {
+        const choice = await sbSundayChoice(actionId);
+        if (choice === null) { _handleActionInFlight.delete(inFlightKey); return; }   // "Don't mark yet"
+        if (choice) extra = Object.assign({}, extra || {}, choice);
+      }
+
       // Disable the clicked button IMMEDIATELY (synchronously) so a fast second
       // tap can't fire — pointer-events: none on a parent doesn't reliably
       // block a touch that was already in flight on iOS Safari.
@@ -6604,18 +6617,114 @@
       }
     }
 
+    // ── The Sunday question (2026-12-04; CoreSbChoice.js, DESIGN-sb-date-choice.md) ───────────
+    // A calling marked accepted, or a release extended, on a Sunday: the person tapping knows what the
+    // system cannot — whether it was already sustained in today's meeting. Before 2026-12-04 the date
+    // was guessed from the meeting-time cutoff; Bro. Harmon's 12:20:12 tap missed it by 12 seconds and
+    // business already done went on the next Sunday's agenda.
+    // Resolves to: undefined = no question (not Sunday, switched off, not a calling) — mark as usual;
+    // null = "Don't mark yet"; or { sbSustainedToday } / { sbDate }.
+    const _sbChoiceMemo = {};   // CA key -> { choice, at }: a calling and its release are asked once
+    function _denverYmd(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d || new Date()); }
+    function _isSundayInStake() { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', weekday: 'short' }).format(new Date()) === 'Sun'; }
+    function _findDashItem(id) {
+      let hit = null;
+      (function walk(o, depth) {
+        if (hit || !o || typeof o !== 'object' || depth > 6) return;
+        if (Array.isArray(o)) { o.forEach(x => walk(x, depth + 1)); return; }
+        if (o.actionId === id) { hit = o; return; }
+        Object.keys(o).forEach(k => walk(o[k], depth + 1));
+      })(currentData, 0);
+      return hit;
+    }
+    async function sbSundayChoice(actionId) {
+      const forced = /[?&]sbask=1\b/.test(location.search);   // check the dialog on a weekday
+      if (!forced && !(_sbAskOnSunday && _isSundayInStake())) return undefined;
+      const item = _findDashItem(actionId);
+      const type = item && item.actionType;
+      if (!item || !/^(extend-calling|extend-release|extend-assign)$/.test(type || '')) return undefined;
+      const ref = item.callingRefId || item.referenceId;
+      if (!ref) return undefined;
+      const memo = _sbChoiceMemo[String(ref)];
+      if (memo && Date.now() - memo.at < 15 * 60 * 1000) return memo.choice;
+      let d = null;
+      try {
+        d = (await writeToPostgres('sb_open_sundays_for', { p_ts: String(ref), p_weeks: 8 }))
+            || await performAction('sbOpenSundays', { timestamp: ref, weeks: 8 });
+      } catch (e) { d = null; }
+      if (!d || d.success === false || d.addedToAgenda) {
+        if (!d || d.success === false) showToast('Could not load the Sundays — the next available one will be used', 'error');
+        return undefined;
+      }
+      const choice = await _sbSundayDialog(item, d);
+      if (choice) _sbChoiceMemo[String(ref)] = { choice, at: Date.now() };
+      return choice;
+    }
+    function _sbSundayDialog(item, d) {
+      return new Promise(resolve => {
+        const today = _denverYmd();
+        const sundays = d.sundays || [];
+        const t = sundays.find(x => x.ymd === today);
+        const tooLate = !!(t && !t.available && /^too late/i.test(t.note || ''));
+        const todayOpen = !!(t && t.available);
+        const stake = d.kind === 'stake';
+        const later = sundays.filter(x => x.available && x.ymd > today);
+        const next = later[0];
+        const fmt = x => escapeHtmlDisplay(x.label.replace(/, \d{4}$/, ''));
+        const who = escapeHtmlDisplay([item.callingMember || d.member, item.callingTitle || d.calling].filter(Boolean).join(' — ')
+          + (d.ward ? ' (' + d.ward + ')' : ''));
+        const opts = [];
+        if (t && (todayOpen || tooLate) && !stake) opts.push(['sustained', 'Yes — it was already sustained today']);
+        if (todayOpen) opts.push(['today', 'No — read it today (' + fmt(t) + ')']);
+        if (next) opts.push(['next', 'No — add it for next week (' + fmt(next) + ')']);
+        if (later.length > 1) opts.push(['other', 'No — another Sunday…']);
+        const ov = document.createElement('div');
+        ov.className = 'modal-overlay show';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+        ov.innerHTML = `<div class="modal" style="max-width:440px">
+          <div class="modal-header"><div class="modal-title">Was this already sustained today?</div></div>
+          <div class="modal-body">
+            <div class="item-meta" style="margin-bottom:10px"><strong>${who}</strong></div>
+            <div class="item-meta" style="margin-bottom:12px">If not, it will be added to stake business for next week.</div>
+            ${stake ? '<div class="item-meta" style="margin-bottom:10px">This is a stake calling, sustained in every ward, so it cannot be recorded from here.</div>' : ''}
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${opts.map(([v, l]) => `<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="radio" name="sbq" value="${v}"> ${escapeHtmlDisplay(l)}</label>`).join('')}
+              <select id="sbqOther" class="form-select" style="display:none">${later.slice(1).map(x => `<option value="${x.ymd}">${escapeHtmlDisplay(x.label)}</option>`).join('')}</select>
+            </div>
+          </div>
+          <div class="modal-footer"><button class="btn btn-secondary" data-act="cancel">Don't mark yet</button><button class="btn btn-success" data-act="save" disabled>Save</button></div>
+        </div>`;
+        document.body.appendChild(ov);
+        const save = ov.querySelector('[data-act="save"]'), other = ov.querySelector('#sbqOther');
+        ov.querySelectorAll('input[name="sbq"]').forEach(r => r.addEventListener('change', () => {
+          save.disabled = false; other.style.display = r.value === 'other' && r.checked ? '' : 'none';
+        }));
+        const done = v => { ov.remove(); resolve(v); };
+        ov.querySelector('[data-act="cancel"]').onclick = () => done(null);
+        save.onclick = () => {
+          const v = (ov.querySelector('input[name="sbq"]:checked') || {}).value;
+          if (v === 'sustained') done({ sbSustainedToday: true });
+          else if (v === 'today') done({ sbDate: t.ymd });
+          else if (v === 'next') done({ sbDate: next.ymd });
+          else if (v === 'other') done({ sbDate: other.value });
+        };
+      });
+    }
+
     // "Accept All" on a combined card: accept every calling line still showing (not releases).
     async function acceptAllInPair(btn) {
       const card = btn.closest('.item');
       const parts = card ? [...card.querySelectorAll('.pair-part[data-accept-id]')] : [];
       if (!parts.length) return;
+      const sbChoice = await sbSundayChoice(parts[0].dataset.acceptId);
+      if (sbChoice === null) return;
       btn.disabled = true; btn.textContent = '…';
       setSyncing(true);
       let done = 0;
       try {
         for (const part of parts) {
           part.style.opacity = '0.25'; part.style.pointerEvents = 'none';
-          await performAction('accepted', { itemId: part.dataset.acceptId });
+          await performAction('accepted', Object.assign({ itemId: part.dataset.acceptId }, sbChoice || {}));
           part.remove(); done++;
         }
         if (!card.querySelector('.pair-part')) card.remove(); else btn.parentElement.remove();
