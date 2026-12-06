@@ -2963,9 +2963,11 @@
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       setSyncing(true);
       try {
-        for (const id of ids.split(',')) await performAction('scheduleAppointment', { itemId: id, appointmentDate: d, appointmentTime: t });
+        let queued = false;
+        for (const id of ids.split(',')) { const r = await performAction('scheduleAppointment', { itemId: id, appointmentDate: d, appointmentTime: t }); queued = queued || !!(r && r.queued); }
         showToast('Appointment scheduled', 'success');
-        scheduleSilentRefresh(1000);
+        showApptNow(ids.split(','), d, t);
+        if (!queued) scheduleSilentRefresh(1000);
       } catch (e) {
         showToast('Error scheduling appointment: ' + e.message, 'error');
         if (btn) { btn.disabled = false; btn.textContent = '📅 Appointment Scheduled'; }
@@ -4957,7 +4959,8 @@
           el.querySelectorAll('.item-meta').forEach(m => { if (/Appointment:/.test(m.textContent)) m.innerHTML = 'Appointment: ' + escapeHtmlDisplay(label); });
         });
         const det = btn.closest('details'); if (det) det.open = false;
-        scheduleSilentRefresh(1500);
+        showApptNow(actionId, d, t);      // …and keep it there through any redraw until the saved copy arrives
+        if (!(res && res.queued)) scheduleSilentRefresh(1500);
       } catch (e) { showToast('Error: ' + e.message, 'error'); }
       finally { btn.disabled = false; btn.textContent = 'Save'; setSyncing(false); }
     }
@@ -5071,24 +5074,46 @@
     // A rescheduled appointment (2026-12-05): the save is queued and takes ~15s to come back, and
     // until then the card kept its old time, so the change looked lost. Show the new time on that
     // card at once; drop it when the server's copy has changed (or after two minutes).
-    const _pendingAppt = {};   // actionId -> { text, was, at }
+    const _pendingAppt = {};   // task base id -> { text, was, at }
+    const _apptBase = id => String(id || '').replace(/_SOURCEROW_.*$/, '').replace(/_[PC]\d*$/, '');
+    const _apptOf = it => String((it && it.appointmentStatus) || ((String((it && it.notes) || '').match(/Appointment:\s*(.+)/) || [])[1] || '')).trim();
     function _apptApplyPending(data) {
       if (!data || !Object.keys(_pendingAppt).length) return;
       const visit = v => {
         if (Array.isArray(v)) { v.forEach(visit); return; }
         if (!v || typeof v !== 'object') return;
-        const p = v.actionId && _pendingAppt[v.actionId];
+        const base = v.actionId ? _apptBase(v.actionId) : '', p = base && _pendingAppt[base];
         if (p) {
-          const cur = String(v.appointmentStatus || '');
-          if (Date.now() - p.at > 120000 || (cur !== p.was && cur !== p.text)) delete _pendingAppt[v.actionId];
-          else {
-            v.appointmentStatus = p.text;
+          const cur = _apptOf(v);
+          if (Date.now() - p.at > 120000) delete _pendingAppt[base];
+          else if (cur === p.was || cur === p.text || ((cur === '' || cur === 'Pending') && (p.was === '' || p.was === 'Pending'))) {
+            if ('appointmentStatus' in v || !/Appointment:/.test(String(v.notes || ''))) v.appointmentStatus = p.text;
             if (/Appointment:/.test(String(v.notes || ''))) v.notes = String(v.notes).replace(/Appointment:.*/, 'Appointment: ' + p.text);
-          }
+          } else p.seen = true;                                         // the server has a newer time
         }
         Object.keys(v).forEach(k => { if (v[k] && typeof v[k] === 'object') visit(v[k]); });
       };
       visit(data);
+      Object.keys(_pendingAppt).forEach(k => { if (_pendingAppt[k].seen) delete _pendingAppt[k]; });
+    }
+    // The server's wording (formatDateClean): "Dec 6, 2026 at 10:30am".
+    function apptLabel(d, t) {
+      const ymd = String(d).split('-'), hm = String(t).split(':'), dt = new Date(+ymd[0], +ymd[1] - 1, +ymd[2]);
+      const h = +hm[0], m = hm[1] || '00';
+      return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' at ' + (h % 12 || 12) + ':' + m + (h >= 12 ? 'pm' : 'am');
+    }
+    /** Put a just-saved appointment time on its card(s) now; the saved copy follows in ~15s. */
+    function showApptNow(ids, d, t) {
+      if (DEMO_MODE || !currentData) return;
+      [].concat(ids).forEach(id => {
+        const it = _findDashItem(id) || _findDashItem(String(id).replace(/_SOURCEROW_.*$/, ''));
+        _pendingAppt[_apptBase(id)] = { text: apptLabel(d, t), was: _apptOf(it), at: Date.now() };
+      });
+      _applyPendingOverlays(currentData);
+      if (document.querySelector('.modal-overlay.show') || _userIsMidEdit()) return;   // drawn at the next refresh
+      const scrollY = window.scrollY;
+      onDataLoaded(currentData);
+      requestAnimationFrame(() => window.scrollTo(0, scrollY));
     }
     function _applyPendingOverlays(data) { _srApplyPending(data); _voteApplyPending(data); _apptApplyPending(data); }
 
@@ -6925,13 +6950,14 @@
 
       setSyncing(true);
       try {
-        await performAction('scheduleAppointment', {
+        const res = await performAction('scheduleAppointment', {
           itemId: itemId,
           appointmentDate: dateVal,
           appointmentTime: timeVal
         });
         showToast('Appointment scheduled', 'success');
-        scheduleSilentRefresh(1000);
+        showApptNow(itemId, dateVal, timeVal);
+        if (!(res && res.queued)) scheduleSilentRefresh(1000);
       } catch (error) {
         showToast('Error scheduling appointment: ' + error.message, 'error');
         if (btn) { btn.disabled = false; btn.textContent = origText || '📅 Appointment Scheduled'; }
@@ -6997,15 +7023,7 @@
         });
         showToast('Appointment rescheduled', 'success');
         closeRescheduleModal();
-        // Show the new time on the card now; the saved copy follows in ~15s.
-        if (!DEMO_MODE && currentData) {
-          const it = _findDashItem(id);
-          _pendingAppt[id] = { text: demoFormatDateTime(dateVal + 'T' + timeVal), was: String((it && it.appointmentStatus) || ''), at: Date.now() };
-          _applyPendingOverlays(currentData);
-          const scrollY = window.scrollY;
-          onDataLoaded(currentData);
-          requestAnimationFrame(() => window.scrollTo(0, scrollY));
-        }
+        showApptNow(id, dateVal, timeVal);
         if (!(res && res.queued)) scheduleSilentRefresh(1000);
       } catch (error) {
         showToast('Error rescheduling appointment: ' + error.message, 'error');
