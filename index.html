@@ -6741,7 +6741,23 @@
     }
 
     // Action Handlers
+    // One submission at a time per form (review item 25). A second tap while the first is still
+    // saving used to create a second task / report / email. The form's button is greyed too, where
+    // the caller passes it; the guard is what actually stops the second call.
+    const _submitting = new Set();
+    async function _oneAtATime(key, fn) {
+      if (_submitting.has(key)) return;
+      _submitting.add(key);
+      try { return await fn(); } finally { _submitting.delete(key); }
+    }
+
     async function approveAll(btn) {
+      if (_submitting.has('approveAll')) return;
+      _submitting.add('approveAll');
+      // Every approval card is answered by this: grey them so a tap on one meanwhile does not send
+      // a second, separate approval.
+      const cards = Array.from(document.querySelectorAll('.voting-section .item'));
+      cards.forEach(el => { el.style.opacity = '0.4'; el.style.pointerEvents = 'none'; });
       if (btn) { btn.disabled = true; btn.textContent = '...'; }
       setSyncing(true);
       try {
@@ -6750,8 +6766,10 @@
         scheduleSilentRefresh(1000);
       } catch (error) {
         showToast('Error: ' + error.message, 'error');
+        cards.forEach(el => { el.style.opacity = ''; el.style.pointerEvents = ''; });
         if (btn) { btn.disabled = false; btn.textContent = '✓ Approve All'; }
       } finally {
+        _submitting.delete('approveAll');
         setSyncing(false);
       }
     }
@@ -8432,7 +8450,8 @@
       container.insertAdjacentHTML('beforeend', getUserDropdownWithRemove('taskCC_' + count, 'None', '', false));
     }
 
-    async function createTask() {
+    async function createTask() { return _oneAtATime('createTask', _createTaskOnce); }
+    async function _createTaskOnce() {
       const desc = document.getElementById('taskDescription').value.trim();
       const date = document.getElementById('taskDueDate').value;
       const time = document.getElementById('taskDueTime').value;
@@ -9008,7 +9027,8 @@
       clearModalDraft();
     }
 
-    async function submitOrdinationReport() {
+    async function submitOrdinationReport() { return _oneAtATime('submitOrdinationReport', _submitOrdinationReportOnce); }
+    async function _submitOrdinationReportOnce() {
       const dateOrdained = document.getElementById('ordRepDateOrdained').value;
       const ordainerName = document.getElementById('ordRepOrdainerName').value.trim();
       const ordainerBirthDate = document.getElementById('ordRepOrdainerBirthDate').value;
@@ -9252,7 +9272,8 @@
       } finally { setSyncing(false); }
     }
 
-    async function submitOutOfUnitRecord() {
+    async function submitOutOfUnitRecord() { return _oneAtATime('submitOutOfUnitRecord', _submitOutOfUnitRecordOnce); }
+    async function _submitOutOfUnitRecordOnce() {
       const name = document.getElementById('oouName').value.trim();
       const dob = document.getElementById('oouDob').value;
       const phone = document.getElementById('oouPhone').value.trim();
