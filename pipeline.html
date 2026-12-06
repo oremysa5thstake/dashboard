@@ -274,7 +274,7 @@
 
         <!-- skip arrow: no flags, straight to polling -->
         <path d="M95 130 V 168 H 499 V 138" class="ln ln-dash" marker-end="url(#ar1)"/>
-        <text x="250" y="182" class="t-sm">nothing flagged — polling starts on the next hourly run</text>
+        <text x="250" y="182" class="t-sm">nothing flagged — polling starts as it is submitted</text>
 
         <!-- wrap connector -->
         <path d="M884 130 V 214 H 95 V 258" class="ln ln-acc" marker-end="url(#ar1a)"/>
@@ -315,7 +315,7 @@
         <text x="792" y="234" text-anchor="middle" class="t-sm t-stop">member says no</text>
       </svg>
       </div>
-      <figcaption><b>Stages 3, 4, 6 and 7 wait on a human; the rest fire on their own.</b> The dashed line is the common case — nothing is flagged, so a submission goes straight from the form into polling on the next hourly run. A decline at stage 4 ends the process; it does not loop back.</figcaption>
+      <figcaption><b>Stages 3, 4, 6 and 7 wait on a human; the rest fire on their own.</b> The dashed line is the common case — nothing is flagged, so a submission goes straight from the form into polling the moment it is submitted. A decline at stage 4 ends the process; it does not loop back.</figcaption>
     </figure>
 
     <div class="note">
@@ -512,7 +512,7 @@
       </div>
       <figcaption><b>Nothing about who-can-submit-what lives in the form's code.</b> It is all read from the Callings Chart at load time, which means adding a calling — or letting a new role recommend one — is a spreadsheet edit, not a code change — and it can be made from the Callings Chart view in the dashboard's Sheet Views without opening the sheet at all.</figcaption>
       <p>The calling list can be long, so the calling box is a search: start typing and the list shrinks to the callings containing what you typed, in any order — "relief sec" leaves the Relief Society secretaries. Tap one, or press Enter for the first. It works the same on a phone and a computer, and you can still just open the list and scroll.</p>
-      <p>To help avoid submitting the same person twice, the form notes under the name field when that person was already submitted for the same kind of request in the last month — "<em>[name] has already been submitted for [calling] on [date]</em>". It is a reminder only; it never stops a submission, and canceled requests are ignored.</p>
+      <p>To help avoid submitting the same person twice, the form notes under the name field when that person was already submitted for the same kind of request in the last month — "<em>[name] has already been submitted for [calling] on [date]</em>". It is a reminder only and never stops a new request, and canceled requests are ignored. (The one thing that is stopped: the same form sent again within a few seconds — a double tap — which is recorded once and reported as already submitted.)</p>
     </figure>
 
     <h3>The questions about the member</h3>
@@ -523,7 +523,7 @@
       <table>
         <thead><tr><th>Answer</th><th>Recorded as</th><th>What happens next</th></tr></thead>
         <tbody>
-          <tr><td class="role">Yes</td><td><span class="col">col H = Yes</span></td><td>Nothing blocks it — polls on the next hourly run.</td></tr>
+          <tr><td class="role">Yes</td><td><span class="col">col H = Yes</span></td><td>Nothing blocks it — polling starts as it is submitted.</td></tr>
           <tr><td class="role">Unsure</td><td><span class="col">col H = Unsure</span></td><td>Polling is held and a clerk is asked to verify the recommend.</td></tr>
           <tr><td class="role">No</td><td><span class="col">col H = No</span></td><td>Polling is held, <em>and</em> a separate <strong>requirements not met</strong> review is created. The row is marked "Awaiting Requirements Review" rather than being polled.</td></tr>
         </tbody>
@@ -601,7 +601,7 @@
 
         <!-- NO path -->
         <path d="M256 130 V 66 H 706" class="ln ln-go" marker-end="url(#ar3g)"/>
-        <text x="330" y="58" class="t-sm t-go">no — polls on the next hourly run</text>
+        <text x="330" y="58" class="t-sm t-go">no — polls as it is submitted</text>
 
         <!-- YES path: four reasons -->
         <path d="M322 168 H 372" class="ln" marker-end="url(#ar3)"/>
@@ -1252,7 +1252,7 @@
       <table>
         <thead><tr><th>When</th><th>What happens</th></tr></thead>
         <tbody>
-          <tr><td class="role">Every hour</td><td>New submissions start polling · approvals are reconciled · ward clerk summary emails go out · duplicate tasks are cleaned up</td></tr>
+          <tr><td class="role">Every hour</td><td>Anything that did not start polling when it was submitted (a clerk review cleared, an edit on the sheet) is picked up · approvals are reconciled · ward clerk summary emails go out · duplicate tasks are cleaned up</td></tr>
           <tr><td class="role"><span class="askday">Thursday</span> <span style="font-weight:400;opacity:.75">(set in Settings)</span></td><td>High councilors are asked to confirm availability · the stake business document is created and posted to the high council channel</td></tr>
           <tr><td class="role">Sunday, 8am</td><td>Sustaining reports are built and assigned to whoever is conducting in each ward</td></tr>
           <tr><td class="role">Monday morning</td><td>Anything left unmarked from Sunday becomes an unconfirmed-sustainings review for the clerks</td></tr>
