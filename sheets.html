@@ -577,7 +577,8 @@ const WARD_OTHER = '➕ Other unit…';
 // idea, so a routing code added here appears in both places — the two had drifted before.
 const HC_CODES = Array.from({ length: 12 }, (_, i) => 'HC' + (i + 1));
 const EXTEND_ROUTES = ['', 'SP', '1C', '2C', 'SPC', 'HC', ...HC_CODES, 'SPB', 'SPB/HC'];
-const SET_APART_ROUTES = ['', 'SP', '1C', '2C', 'SPC', 'HC', ...HC_CODES, 'SPC/HC', 'SPB', 'SPB/HC', 'N/A'];
+// Every value _resolveSetApartRouting understands — SPC/HC1…12 was missing (review item 39).
+const SET_APART_ROUTES = ['', 'SP', '1C', '2C', 'SPC', 'HC', ...HC_CODES, 'SPC/HC', ...HC_CODES.map(c => 'SPC/' + c), 'SPB', 'SPB/HC', 'N/A'];
 const SUSTAINING_BODIES = ['', 'Ward', 'Stake', 'None'];
 const CONDUCTS_OPTIONS = ['', 'Stake Presidency', 'High Councilor'];
 const APPROVAL_LEVELS = ['', 'None', 'SP & HC'];
