@@ -377,7 +377,7 @@ let grid = null, tab = 'callings';
 const counts = {};
 
 // ── helpers ───────────────────────────────────────────────────────────────
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const _d = c => { const v = c.getValue(); return v ? String(v).slice(0, 10) : ''; };
 const daysUntil = v => {
   if (!v) return null;

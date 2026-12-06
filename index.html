@@ -2756,7 +2756,7 @@
         html += `<div class="item">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.memberName || item.member || 'N/A')}${badge}</div></div>
           <div class="item-meta">${line}</div>
-          ${(!isRelease && item.releases) ? '<div class="item-meta">Replaces <strong>' + item.releases + '</strong>, who is released from this calling</div>' : ''}
+          ${(!isRelease && item.releases) ? '<div class="item-meta">Replaces <strong>' + escapeHtmlDisplay(item.releases) + '</strong>, who is released from this calling</div>' : ''}
           ${routeLine((isRelease || item.type === 'release-only') ? 'release' : 'calling', 0)}
           ${item.urgency ? '<div class="item-meta" style="color:#dc3545;font-weight:600">⚠️ Urgent</div>' : ''}
           ${item.hpNote ? '<div class="item-meta" style="color:#856404;background:#fff3cd;padding:8px;border-radius:4px;margin-top:8px">' + item.hpNote + '</div>' : ''}
@@ -3087,7 +3087,7 @@
         html += `<div class="item" id="item-${item.actionId}">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
-          ${item.notes ? '<div class="item-meta">' + item.notes + '</div>' : ''}
+          ${item.notes ? '<div class="item-meta">' + escapeHtmlDisplay(item.notes) + '</div>' : ''}
           ${item.dueDate ? '<div class="item-meta">Due: ' + item.dueDate + '</div>' : ''}
           <div class="item-actions">
             <button class="btn btn-success" onclick="handleAction('${item.actionId}', 'complete', this)">✓ Complete</button>

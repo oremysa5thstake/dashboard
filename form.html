@@ -1705,7 +1705,7 @@
     function buildRequirementsCheckboxes() {
       var c = document.getElementById('requirementsCheckboxes'); c.innerHTML = '';
       if (!callingRequirements) return;
-      var mn = formData.memberName || 'this member';
+      var mn = escapeHtmlInline(formData.memberName || 'this member');
       if (callingRequirements.templeRecommend) c.innerHTML += createRequirementQuestion('reqTemple', 'Does ' + mn + ' hold a current temple recommend?');
       if (callingRequirements.aaronicPriesthood || callingRequirements.elder || callingRequirements.highPriest) c.innerHTML += createPriesthoodQuestion(mn);
     }
@@ -1736,7 +1736,7 @@
         h += '<div class="review-section"><h4>Release Information</h4>' + ri('Member Being Released', formData.memberName) + ri('Ward', formData.ward) + ri('Calling They Are Released From', formData.calling);
         if (formData.sustaineeGender) h += ri('Gender', formData.sustaineeGender);
         h += '</div>';
-        if (formData.comments) { h += '<div class="review-section"><h4>Comments</h4><p style="margin: 0; white-space: pre-wrap;">' + formData.comments + '</p></div>'; }
+        if (formData.comments) { h += '<div class="review-section"><h4>Comments</h4><p style="margin: 0; white-space: pre-wrap;">' + escapeHtmlInline(formData.comments) + '</p></div>'; }
         h += '<div class="review-section"><h4>Stake President Approval</h4>' + ri('Already Approved?', formData.verbalSPApproval === 'yes' ? 'Yes — auto-record approval' : 'No — poll him')
           + (formData.verbalSPApproval === 'yes' ? '' : ri('Priority', formData.urgency === 'urgent' ? '🔴 Urgent' : 'Standard')) + '</div>';
         c.innerHTML = h;
@@ -1761,7 +1761,7 @@
         }
         if (formData.releaseeName) { h += '<div class="review-section"><h4>Release</h4>' + ri('Member to be Released', formData.releaseeName); if (formData.releaseeGender) h += ri('Gender', formData.releaseeGender); if (formData.releaseWard) h += ri('Release Ward', formData.releaseWard); h += '</div>'; }
         if (formData.comments) {
-          h += '<div class="review-section"><h4>Comments</h4><p style="margin: 0; white-space: pre-wrap;">' + formData.comments + '</p>'
+          h += '<div class="review-section"><h4>Comments</h4><p style="margin: 0; white-space: pre-wrap;">' + escapeHtmlInline(formData.comments) + '</p>'
              + (isStakeLeaderSubmitter()
                  ? '<p style="margin:8px 0 0; font-size:13px; color:#666;">' + (formData.holdForCommentReview
                      ? 'Polling is held until a clerk reviews this comment.'
@@ -1779,7 +1779,7 @@
       c.innerHTML = h;
     }
 
-    function ri(l, v) { return '<div class="review-item"><span class="review-label">' + l + '</span><span class="review-value">' + (v || '-') + '</span></div>'; }
+    function ri(l, v) { return '<div class="review-item"><span class="review-label">' + l + '</span><span class="review-value">' + (v ? escapeHtmlInline(v) : '-') + '</span></div>'; }   // what was typed is text, never markup
 
     // Set while a submission is in flight. The submit button is hidden behind the loading page
     // (.page is display:none), but a tap already queued keeps its original target and its
