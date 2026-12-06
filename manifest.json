@@ -4,7 +4,7 @@
   "description": "Orem YSA 5th Stake Task Management Dashboard",
   "display": "standalone",
   "background_color": "#f3f3f1",
-  "theme_color": "#f3f3f1",
+  "theme_color": "#1b3a5c",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -24,7 +24,10 @@
       "type": "image/png"
     }
   ],
-  "categories": ["productivity", "utilities"],
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "lang": "en-US",
   "dir": "ltr"
 }

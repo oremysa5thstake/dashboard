@@ -204,6 +204,12 @@
     /* Standalone status badge usable outside .calling-controls (e.g., the
        Paused & Canceled section) */
     .status-badge{padding:2px 8px;border-radius:10px;font-weight:600;font-size:11px;display:inline-block}
+    /* .badge-* were used by several cards but never defined, so they showed as plain text (review Tier 6). */
+    .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-weight:600;font-size:11px;line-height:1.5;vertical-align:middle}
+    .badge-info{background:#e7eef7;color:#1b3a5c}
+    .badge-success{background:#e3f1e6;color:#1e5b2c}
+    .badge-warning{background:#fff3cd;color:#7d4c00}
+    .badge-danger{background:#f8d7da;color:#721c24}
     .status-badge.paused{background:#fff3cd;color:#856404}
     .status-badge.canceled{background:#f8d7da;color:#721c24}
     /* Member Status tool */
@@ -222,7 +228,7 @@
     .ms-card-body.open{display:block}
     .ms-track-title{font-weight:700;font-size:13px;margin:12px 0 4px;color:#444}
     .ms-phase{margin:8px 0;padding:8px 10px;border-left:3px solid #ddd;background:#fafafa;border-radius:0 6px 6px 0}
-    .ms-phase.complete{border-left-color:#28a745}
+    .ms-phase.complete{border-left-color:#1e7b34}
     .ms-phase.current{border-left-color:#1b3a5c}
     .ms-phase-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#888;margin-bottom:4px}
     .ms-step{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0}
@@ -269,7 +275,7 @@
     .mt-chev{float:right;color:#999;font-weight:400}
     .mt-step{display:flex;gap:8px;padding:4px 0;font-size:13px;line-height:1.4}
     .mt-ico{width:14px;flex-shrink:0;text-align:center;color:#999}
-    .mt-s-done .mt-ico{color:#28a745}.mt-s-declined .mt-ico,.mt-s-opposed .mt-ico{color:#dc3545}.mt-s-waiting .mt-ico{color:#b26500}
+    .mt-s-done .mt-ico{color:#1e7b34}.mt-s-declined .mt-ico,.mt-s-opposed .mt-ico{color:#dc3545}.mt-s-waiting .mt-ico{color:#b26500}
     .mt-body{flex:1;min-width:0}
     .mt-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
     .mt-meta{color:#555;font-variant-numeric:tabular-nums}
@@ -1887,7 +1893,7 @@
         const w = escapeHtml(p.ward);
         const move = p.atRisk ? `<div class="item-meta" style="margin-top:8px;padding:8px;border-radius:6px;background:#fff3cd;color:#664d03;">
             ⚠️ The counselors may not be approved and accepted by ${esc(p.sundayLabel)}. The bishopric is sustained together —
-            <button class="btn btn-warning btn-sm" style="color:#333" onclick="moveBishopric('${w}','${p.nextOpen}',this)">Move the whole bishopric to ${esc(p.nextOpenLabel)}</button></div>` : '';
+            <button class="btn btn-warning btn-sm" onclick="moveBishopric('${w}','${p.nextOpen}',this)">Move the whole bishopric to ${esc(p.nextOpenLabel)}</button></div>` : '';
         return `<div class="item">
           <div class="item-header"><div class="item-title">${esc(p.ward)} — ${esc(p.sundayLabel)}</div><div class="item-badges">${chip}</div></div>
           <div class="item-meta">Bishop: <strong>${p.name ? esc(p.name) : '______ (new bishop, named on the day)'}</strong>${p.outgoing ? ' · releasing Bishop ' + esc(p.outgoing) : ''} · ${p.daysLeft === 0 ? 'today' : 'in ' + p.daysLeft + ' day' + (p.daysLeft === 1 ? '' : 's')}</div>
@@ -2937,7 +2943,7 @@
         ${schedulePickerHtml(first.callingRefId || first.referenceId, first.scheduledStakeBusiness,
             parts.slice(1).map(x => x.item.callingRefId || x.item.referenceId))}
         ${first.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(first.assignedToNames)}</div>` : ''}
-        <div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(first.displayText, apptText) : ''}</div>
+        <div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#1e7b34'};font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(first.displayText, apptText) : ''}</div>
         <div class="item-actions" style="flex-direction:column;align-items:flex-start;gap:8px;">
           ${callings.map(row).join('')}${releases.map(row).join('')}
           ${callings.length > 1 ? `<div><button class="btn btn-success btn-sm" onclick="acceptAllInPair(this)">✓ Accept All ${callings.length} Callings</button></div>` : ''}
@@ -2985,7 +2991,7 @@
         const isCalling = item.type === 'extend-calling' || item.actionType === 'extend-calling';
         const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
         const apptText = item.appointmentStatus || 'Pending';
-        const appointmentStatusHtml = `<div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(item.displayText, apptText) : ''}</div>`;
+        const appointmentStatusHtml = `<div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#1e7b34'};font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(item.displayText, apptText) : ''}</div>`;
 
         // Build appointment scheduling controls
         let appointmentControls = '';
@@ -3249,7 +3255,7 @@
       return `<div class="item" id="item-${first.actionId}">
         <div class="item-header"><div class="item-title">🙏 ${escapeHtmlDisplay(g.name)} — set apart as ${escapeHtmlDisplay(g.items.map(saCallingOf).join(', '))}</div></div>
         ${first.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(first.assignedToNames)}</div>` : ''}
-        ${appt ? `<div class="item-meta" style="color:#28a745;font-style:italic;">Appointment: ${escapeHtmlDisplay(appt)}</div>` : ''}
+        ${appt ? `<div class="item-meta" style="color:#1e7b34;font-style:italic;">Appointment: ${escapeHtmlDisplay(appt)}</div>` : ''}
         <div class="item-meta" style="color:#666;font-style:italic;">One setting apart for all ${g.items.length} callings.</div>
         <div class="item-actions">
           <button class="btn btn-success" onclick="setApartGroup('${ids}', this)">${ordain ? '✓ Set Apart &amp; Ordained' : '✓ Set Apart'}</button>
@@ -4170,7 +4176,7 @@
       items.forEach(item => {
         const apptMatch = (item.notes || '').match(/Appointment:\s*(.+)/);
         const apptText = apptMatch ? apptMatch[1].trim() : '';
-        const apptInfo = apptText ? `<div class="item-meta" style="color:#28a745;font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${gcalLinkHtml(item.displayText, apptText)}</div>` : '';
+        const apptInfo = apptText ? `<div class="item-meta" style="color:#1e7b34;font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${gcalLinkHtml(item.displayText, apptText)}</div>` : '';
         const prefDateInfo = item.preferredOrdinationDate
           ? `<div class="item-meta" style="color:#1b3a5c;"><strong>Preferred ordination date:</strong> ${escapeHtmlDisplay(item.preferredOrdinationDate)}</div>` : '';
 
@@ -4453,7 +4459,7 @@
 
       items.forEach(item => {
         const statusBadge = item.status === 'Completed' ?
-          `<span style="color:#28a745;font-weight:600">✓ Completed${item.completedBy ? ' by ' + escapeHtmlDisplay(item.completedBy) : ''}</span>` :
+          `<span style="color:#1e7b34;font-weight:600">✓ Completed${item.completedBy ? ' by ' + escapeHtmlDisplay(item.completedBy) : ''}</span>` :
           '<span style="color:#666">Open</span>';
 
         html += `<div class="item">
@@ -4679,7 +4685,7 @@
           }
           const ccApptText = item.appointmentStatus || (isExtend ? 'Pending' : '');
           const appointmentStatusHtml = ccApptText ?
-            `<div class="item-meta" style="${ccApptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtmlDisplay(ccApptText)}${ccApptText !== 'Pending' ? gcalLinkHtml(item.displayText, ccApptText) : ''}</div>` : '';
+            `<div class="item-meta" style="${ccApptText === 'Pending' ? 'color:#856404' : 'color:#1e7b34'};font-style:italic;">Appointment: ${escapeHtmlDisplay(ccApptText)}${ccApptText !== 'Pending' ? gcalLinkHtml(item.displayText, ccApptText) : ''}</div>` : '';
           let appointmentControls = '';
           if (isExtend && (!item.appointmentStatus || item.appointmentStatus === 'Pending')) {
             appointmentControls = `<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;">
@@ -4709,7 +4715,7 @@
 
             const sbShowCheckBackup = item.backupHC && !item.isReassigned;
             const sbNegativeButton = sbShowCheckBackup
-              ? `<button class="btn btn-warning" style="color:#333;" onclick="handleSBCheckBackup('${item.actionId}', this)">↪ Check with ${escapeHtmlDisplay(item.backupHC)}</button>
+              ? `<button class="btn btn-warning" onclick="handleSBCheckBackup('${item.actionId}', this)">↪ Check with ${escapeHtmlDisplay(item.backupHC)}</button>
                  <button class="btn btn-danger" onclick="handleSBNeedReplacement('${item.actionId}', this)">✗ Neither Available</button>`
               : `<button class="btn btn-danger" onclick="handleSBNeedReplacement('${item.actionId}', this)">✗ Unavailable</button>`;
 
@@ -4729,7 +4735,7 @@
                     <option value="">Select replacement...</option>
                     ${sbReplacementOptions}
                   </select>
-                  <button class="btn btn-warning btn-sm" style="color:#333;" onclick="handleSBHaveReplacement('${item.actionId}', this)">↻ Request Replacement</button>
+                  <button class="btn btn-warning btn-sm" onclick="handleSBHaveReplacement('${item.actionId}', this)">↻ Request Replacement</button>
                   <button class="btn btn-success btn-sm" onclick="handleSBAlreadyConfirmed('${item.actionId}', this)">✓ Already Confirmed</button>
                 </div>
               </div>
@@ -4795,7 +4801,7 @@
           const rows = bucket.items.map(item => `<div class="item" id="item-${item.actionId}">
             <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
             ${item.assignedToNames ? '<div class="item-meta">Assigned to: ' + escapeHtmlDisplay(item.assignedToNames) + '</div>' : ''}
-            <div class="item-meta" style="color:#28a745">✓ Completed by ${escapeHtmlDisplay(item.completedBy || 'Unknown')}</div>
+            <div class="item-meta" style="color:#1e7b34">✓ Completed by ${escapeHtmlDisplay(item.completedBy || 'Unknown')}</div>
             <div class="item-actions">
               <button class="btn btn-secondary" onclick="handleAction('${item.actionId}', 'acknowledge', this)">✓ Acknowledge</button>
               ${canReassign ? `<button class="btn btn-secondary btn-sm" onclick="reassignTask('${item.actionId}', '${escapeHtml(item.displayText)}')">↻ Reassign</button>` : ''}
@@ -4919,7 +4925,7 @@
           ${item.extended ? `<div class="item-meta" style="padding:6px 10px;border-radius:6px;background:#eef2f7;color:#3c4a5c;border-left:3px solid #8fa3bd;">Extend tasks already created (high council majority)${item.accepted ? ' — <strong>accepted</strong>' : ''}. It cannot be sustained until the rest respond.</div>` : ''}
           ${item.type !== 'ordination' ? schedulePickerHtml(item.timestamp, item.scheduled) : ''}
           ${iv ? interviewLine : progressBar}
-          ${approvedNames ? `<div class="item-meta" style="color:#28a745;">✓ Approved: ${approvedNames}</div>` : ''}
+          ${approvedNames ? `<div class="item-meta" style="color:#1e7b34;">✓ Approved: ${approvedNames}</div>` : ''}
           ${waitingBlock}
           ${opposedNames ? `<div class="item-meta" style="color:#dc3545;">⚠️ Opposed: ${opposedNames}</div>` : ''}
           ${heldReleaseHtml(item)}
@@ -5753,7 +5759,7 @@
         box.innerHTML = actions.map(a => {
           const undone = a.status === 'Undone';
           const btn = undone
-            ? '<span style="color:#28a745;font-size:13px;white-space:nowrap;">✓ Undone</span>'
+            ? '<span style="color:#1e7b34;font-size:13px;white-space:nowrap;">✓ Undone</span>'
             : `<button class="btn btn-danger btn-sm" onclick="undoRecentAction('${a.logId}', this)">↩️ Undo</button>`;
           return `<div class="item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;${undone ? 'opacity:.55;' : ''}">
             <div style="min-width:0;">
@@ -5820,7 +5826,7 @@
         // (Sheet Views moved to the top of the dashboard.)
         tools += '<button class="btn btn-secondary" onclick="runSheetSync()" id="syncBtn">🔄 Sync Sheet → Database <span style="opacity:.75;">· hourly</span></button>';
       }
-      tools += '<button class="btn btn-warning" style="color:#333;" onclick="runScript(\'NotificationBlast\')">📢 Manual Notification Blast</button>';
+      tools += '<button class="btn btn-warning" onclick="runScript(\'NotificationBlast\')">📢 Manual Notification Blast</button>';
       tools += '<button class="btn btn-secondary" onclick="runAvailabilityAllWards()">📣 Availability Check — All Wards (early)</button>';
       // (Text HCs with Pending Approvals moved to the bottom of Approval / Sustaining Status.)
       tools += '<button class="btn btn-secondary" onclick="openPerfModal()">⏱️ Performance Log</button>';
@@ -5967,7 +5973,7 @@
         title: 'Clerk Reviews',
         body: '<p>Items flagged for clerk attention — missing info, comments left by approvers, or special handling needed.</p>' +
           '<ul>' +
-          '<li><b>✓ Review Complete:</b> Marks the review as resolved.</li>' +
+          '<li><b>✓ Proceed with Polling</b> (an ordination: <b>✓ Reviewed</b>): marks the review as resolved and lets the request go on. The <b>…&amp; share note with Stake Presidency</b> version also shows the comment on their approval card.</li>' +
           '<li><b>📱 Text HCs with Pending Approvals:</b> on a task about high councilors who haven\'t responded (2 days after the presidency approved, then a reminder every day — both adjustable in Settings) — opens the texting tool, then mark it Done. The task closes itself once they have all responded.</li>' +
           '</ul>'
       },
@@ -6117,7 +6123,7 @@
         title: 'Mentions',
         body: '<p>Slack messages where you were @-mentioned. Convert them into trackable tasks or dismiss them.</p>' +
           '<ul>' +
-          '<li><b>View in Slack:</b> Opens the original Slack message.</li>' +
+          '<li><b>View message in Slack ↗:</b> Opens the original Slack message.</li>' +
           '<li><b>📋 Create Task:</b> Turns the mention into a task assigned to anyone you choose.</li>' +
           '<li><b>Dismiss:</b> Removes the mention from your dashboard.</li>' +
           '</ul>'
@@ -6135,7 +6141,7 @@
         body: '<p>Wards expecting you to attend their stake-business meeting. Confirm, mark unavailable, or pass it on to someone else.</p>' +
           '<ul>' +
           '<li><b>✓ Yes, I\'ll Be There:</b> Confirms your attendance.</li>' +
-          '<li><b>✗ Need Replacement:</b> Marks you as unavailable. Stake clerks are CC\'d on every assignment, so they already see it on their dashboard.</li>' +
+          '<li><b>✗ Unavailable:</b> Marks you as unavailable. Stake clerks are CC\'d on every assignment, so they already see it on their dashboard.</li>' +
           '<li><b>↻ Request Replacement:</b> Pass the assignment to another High Councilor; they\'ll get a Slack DM and the task on their dashboard. They can confirm or pass it on themselves.</li>' +
           '</ul>'
       },
@@ -6154,7 +6160,7 @@
           '<li><b>Document link</b> at the top opens the Stake Business doc for the day.</li>' +
           '<li><b>Ward items:</b> when you mark sustained, the script immediately creates the setting-apart task, and emails the ward clerks within 1 hour.</li>' +
           '<li><b>Stake items:</b> get queued until every conducting ward has reported them sustained — only then does the cascade run.</li>' +
-          '<li>Use <b>Sustain All Remaining</b> if everything went through without exception.</li>' +
+          '<li>Use <b>Mark All Remaining as Sustained</b> if everything went through without exception.</li>' +
           '</ul>'
       },
       approvalStatus: {
@@ -6179,7 +6185,7 @@
           '<li><b>Generate Stake Business Doc:</b> Builds the stake-conference business document.</li>' +
           '<li><b>🧪 Test: block the database in this tab:</b> Reloads this tab acting as if the database cannot be reached, to check the dashboard still works from the slower backup route. A red bar shows while it is on; click <b>End the test</b> in it to finish. Nobody else is affected.</li>' +
           '<li><b>📢 Manual Notification Blast:</b> Forces queued notifications to send right now.</li>' +
-          '<li><b>Open (View as User):</b> Opens the selected user\'s dashboard in a full-screen overlay <em>inside</em> this PWA — close it with the ✕ Close button at top. Actions you take are submitted as that user.</li>' +
+          '<li><b>Open:</b> Opens the selected user\'s dashboard in a full-screen overlay <em>inside</em> this PWA — close it with the ✕ Close button at top. Actions you take are submitted as that user.</li>' +
           '<li><b>🔗 Share Link:</b> Shares a direct link to that user\'s dashboard. On iOS the native share sheet opens (Messages, Mail, etc.); on browsers without share support it falls back to copying the link to your clipboard.</li>' +
           '</ul>'
       },
@@ -7698,7 +7704,7 @@
     // the next pending milestone after that.
     function msNextStepLine(track, sheet) {
       const cur = track.currentPhase;
-      if (cur == null) return '<span style="color:#28a745;">✅ All steps complete</span>';
+      if (cur == null) return '<span style="color:#1e7b34;">✅ All steps complete</span>';
       const ph = (track.phases || []).find(p => p.phase === cur);
       if (!ph) return '';
       const appr = ph.steps.filter(s => s.isApprover);
@@ -7927,7 +7933,7 @@
         if (s0) next = '👉 Next: <strong>' + esc(s0.label) + '</strong>'
           + (s0.task && s0.task.assignees && s0.task.assignees.length ? ' — ' + esc(s0.task.assignees.join(', ')) : '')
           + (why ? ' <span style="color:#856404">— ' + esc(why) + '</span>' : '');
-      } else next = '<span style="color:#28a745;">✅ All steps complete</span>';
+      } else next = '<span style="color:#1e7b34;">✅ All steps complete</span>';
       const closed = /^(canceled|declined)$/i.test(t.status || '');
       let html = `<div class="ms-card-sub" style="margin:4px 0 6px;font-size:14px;">${closed ? '⛔ ' + esc(t.status) : next}</div>`;
       (t.phases || []).forEach(p => {
@@ -7984,7 +7990,7 @@
         const v = st.vote, verb = v.type === 'ordination' ? 'sustaining' : 'approval';
         const iid = (v.type === 'ordination' ? 'ordination_' : 'calling_') + v.rowIndex;
         if (v.mine) out.push(`<button class="btn btn-success btn-sm" onclick="handleAction('${iid}','approve',this,{ref:'${escapeHtml(ts)}'})">✓ ${v.type === 'ordination' ? 'Sustain' : 'Approve'}</button>
-          <button class="btn btn-warning btn-sm" style="color:#333" onclick="handleAction('${iid}','concern',this,{ref:'${escapeHtml(ts)}'})">⚠️ Concerns</button>`);
+          <button class="btn btn-warning btn-sm" onclick="handleAction('${iid}','concern',this,{ref:'${escapeHtml(ts)}'})">⚠️ Concerns</button>`);
         else if (t.canRecord) out.push(`<button class="btn btn-secondary btn-sm" onclick="recordVoteFor(${v.rowIndex}, ${v.column}, '${v.type}', '${escapeHtml(st.label)}', '${verb}', this, '${escapeHtml(ts)}', '${escapeHtml(v.userId || '')}')">✓ Record ${verb}</button>`);
       }
       const task = st.task, can = task && (task.mine || canAll);
@@ -8548,7 +8554,7 @@
         // the backup can't make it, they shouldn't be forced through the backup step.
         const showCheckBackup = item.backupHC && !item.isReassigned;
         const negativeButton = showCheckBackup
-          ? `<button class="btn btn-warning" style="color:#333;" onclick="handleSBCheckBackup('${item.actionId}', this)">↪ Check with ${escapeHtmlDisplay(item.backupHC)}</button>
+          ? `<button class="btn btn-warning" onclick="handleSBCheckBackup('${item.actionId}', this)">↪ Check with ${escapeHtmlDisplay(item.backupHC)}</button>
              <button class="btn btn-danger" onclick="handleSBNeedReplacement('${item.actionId}', this)">✗ Neither Available</button>`
           : `<button class="btn btn-danger" onclick="handleSBNeedReplacement('${item.actionId}', this)">✗ Unavailable</button>`;
 
@@ -8567,7 +8573,7 @@
                 <option value="">Select replacement...</option>
                 ${hcOptions}
               </select>
-              <button class="btn btn-warning btn-sm" style="color:#333;" onclick="handleSBHaveReplacement('${item.actionId}', this)">↻ Request Replacement</button>
+              <button class="btn btn-warning btn-sm" onclick="handleSBHaveReplacement('${item.actionId}', this)">↻ Request Replacement</button>
             </div>
           </div>
         </div>`;
@@ -8638,14 +8644,14 @@
         const isRelease = String(it.a || '').toLowerCase() === 'release';
         const verbPast = isRelease ? 'Released' : 'Sustained';
         const markedLabel = isMarked
-          ? (it.s ? `<span style="color:#28a745;font-weight:600;">✓ ${verbPast}</span>`
+          ? (it.s ? `<span style="color:#1e7b34;font-weight:600;">✓ ${verbPast}</span>`
                   : `<span style="color:#dc3545;font-weight:600;">✗ Not ${verbPast}</span>`)
           : '';
         const buttons = isMarked
           ? ''
           : `<div style="display:flex;gap:6px;margin-top:4px;">
               <button class="btn btn-success btn-sm" onclick="handleSustainingMark('${item.actionId}', ${it.i}, true, this)">✓ ${verbPast}</button>
-              <button class="btn btn-warning btn-sm" style="color:#333;" onclick="handleSustainingMark('${item.actionId}', ${it.i}, false, this)">✗ Not ${verbPast}</button>
+              <button class="btn btn-warning btn-sm" onclick="handleSustainingMark('${item.actionId}', ${it.i}, false, this)">✗ Not ${verbPast}</button>
             </div>`;
         const stakeBadge = String(it.where || '').toLowerCase() === 'stake' ? ' <span class="badge badge-info">Stake</span>' : '';
         // Who is expected to set them apart once sustained (it.sa, from fillSustainingReportSetters).
@@ -8725,7 +8731,7 @@
           const isRelease = String(it.a || '').toLowerCase().indexOf('release') !== -1;
           const stakeBadge = String(it.where || '').toLowerCase() === 'stake' ? ' <span class="badge badge-info">Stake</span>' : '';
           const releaseBadge = isRelease ? ' <span class="badge badge-warning" style="color:#333;">Release</span>' : '';
-          const label = it.r === 'reschedule' ? '<span style="color:#28a745;font-weight:600;">📅 Added to next Sunday</span>'
+          const label = it.r === 'reschedule' ? '<span style="color:#1e7b34;font-weight:600;">📅 Added to next Sunday</span>'
                       : (it.r === 'dismiss' ? '<span style="color:#888;font-weight:600;">✓ Not needed</span>' : '');
           html += `<div style="border-top:1px solid #eee;padding:8px 0;">
             <div><strong>${escapeHtmlDisplay(it.m || '')}</strong> — ${escapeHtmlDisplay(it.c || '')} (${escapeHtmlDisplay(it.w || '')})${releaseBadge}${stakeBadge}</div>
@@ -10007,7 +10013,7 @@
       bar.innerHTML =
         '<div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">' +
           '<span>🎓 <strong>DEMO</strong> — you are <strong>' + escapeHtmlDisplay(DEMO_ROLE_INFO.who) + '</strong>, ' + escapeHtmlDisplay(DEMO_ROLE_INFO.label) + '</span>' +
-          '<button class="btn btn-warning btn-sm" style="color:#333;" onclick="demoRestart()">↺ Restart</button>' +
+          '<button class="btn btn-warning btn-sm" onclick="demoRestart()">↺ Restart</button>' +
           '<button class="btn btn-secondary btn-sm" onclick="demoExit()">Exit</button>' +
         '</div>' +
         '<div id="demoSessionBar" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:13px;"></div>';
