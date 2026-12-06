@@ -624,6 +624,13 @@ function dateEditor(cell, onRendered, success, cancel) {
     if (input.type === 'date' && input.value && parseDateOrText(input.value) === null) {
       toast('That date does not look right — the year is ' + input.value.slice(0, 4), 'err'); cancel(); return;
     }
+    // Text mode (the cell held something that is not a date): "11/29" was sent raw and the sheet
+    // read it as the year 2001. Turn anything that reads as a date into YYYY-MM-DD first.
+    if (input.type === 'text' && /\d/.test(input.value)) {
+      const p = parseDateOrText(input.value);
+      if (p === null) { toast('That does not look like a date — try 11/29/2026', 'err'); cancel(); return; }
+      success(p); return;
+    }
     success(input.value);
   };
   // The browser fires `change` after every keystroke once the box holds a valid date, so typing
