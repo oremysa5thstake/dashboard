@@ -23,6 +23,7 @@
        hairline borders instead of shadows. Ink #1d2125 · secondary #586069 · muted #868e96 · line #e2e4e7.
        Canary (CC'd) and pink (Awaiting Acknowledgement) are the carbon-copy colours — keep them. */
     *{box-sizing:border-box;margin:0;padding:0}
+    [role=button]:focus-visible{outline:2px solid #1b3a5c;outline-offset:2px;border-radius:4px}
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f3f1;color:#1d2125;line-height:1.5}
     button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #1b3a5c;outline-offset:2px}
     .container{max-width:900px;margin:0 auto;padding:16px}
@@ -11495,6 +11496,47 @@
         // We'll add this later if needed
       });
     }
+
+    // ── Keyboard and screen-reader access (review Tier 6, 2026-12-06) ──
+    // The page draws clickable <div>/<span>s (every section header, chips, tabs) with onclick. One
+    // pass, run as things are drawn, makes each one focusable with a button role, and Enter / Space
+    // press it. Inputs with no label get one from their form group's label. The toast announces
+    // itself; the three modals say they are dialogs. Nothing is changed for a mouse or touch user.
+    (function a11y() {
+      function fix(root) {
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll('div[onclick]:not([role]), span[onclick]:not([role]), li[onclick]:not([role])').forEach(el => {
+          el.setAttribute('role', 'button');
+          if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+        });
+        root.querySelectorAll('input:not([type=hidden]):not([aria-label]), select:not([aria-label]), textarea:not([aria-label])').forEach(el => {
+          if (el.id && document.querySelector('label[for="' + el.id + '"]')) return;
+          if (el.closest('label')) return;
+          const lab = el.closest('.form-group') && el.closest('.form-group').querySelector('.form-label');
+          const text = (lab && lab.textContent.replace(/\*/g, '').trim()) || el.getAttribute('placeholder') || (el.type === 'date' ? 'Date' : el.type === 'time' ? 'Time' : '');
+          if (text) el.setAttribute('aria-label', text);
+        });
+      }
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const el = e.target;
+        if (!el || el.getAttribute('role') !== 'button' || /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+        e.preventDefault();
+        el.click();
+      });
+      const toast = document.getElementById('toast');
+      if (toast) { toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite'); }
+      document.querySelectorAll('.modal').forEach(m => {
+        m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+        const t = m.querySelector('.modal-title'); if (t) { if (!t.id) t.id = 'mt_' + Math.random().toString(36).slice(2, 8); m.setAttribute('aria-labelledby', t.id); }
+      });
+      fix(document.body);
+      let pending = false;
+      new MutationObserver(() => {
+        if (pending) return; pending = true;
+        requestAnimationFrame(() => { pending = false; fix(document.body); });
+      }).observe(document.body, { childList: true, subtree: true });
+    })();
   </script>
 </body>
 </html>
