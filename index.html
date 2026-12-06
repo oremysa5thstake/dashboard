@@ -1715,7 +1715,7 @@
     // One slot may cover several calling rows (a combined card): data-ref holds every key, space-separated.
     function sbRiskSlot(ref, more) {
       const keys = [ref].concat(more || []).filter(Boolean).map(_sbKey);
-      return keys.length ? `<div class="sb-risk" data-ref="${escapeHtml(keys.join(' '))}"></div>` : '';
+      return keys.length ? `<div class="sb-risk" data-ref="${escapeHtmlDisplay(keys.join(' '))}"></div>` : '';
     }
 
     // ── Stake Business Status for a high councilor's ward (2026-10-18) ────────────
@@ -2337,7 +2337,7 @@
         + ['Action', 'n', 'Round-trip', 'Server', 'Overhead'].map(x => '<th style="text-align:left;border-bottom:1px solid #ddd;padding:4px 6px;">' + x + '</th>').join('') + '</tr></thead><tbody>';
       Object.keys(g).sort().forEach(act => {
         const a = g[act];
-        h += '<tr>' + [escapeHtml(act), a.length, avg(a, 'rt'), avg(a, 'sv'), avg(a, 'gap')].map(x => '<td style="' + cell + '">' + x + '</td>').join('') + '</tr>';
+        h += '<tr>' + [escapeHtmlDisplay(act), a.length, avg(a, 'rt'), avg(a, 'sv'), avg(a, 'gap')].map(x => '<td style="' + cell + '">' + x + '</td>').join('') + '</tr>';
       });
       h += '</tbody></table></div><div style="font-size:12px;color:#888;margin-top:8px;">' + buf.length + ' samples on this device.</div>';
       body.innerHTML = h;
@@ -2410,7 +2410,7 @@
 
       // Dashboard message
       if (data.dashboardMessage) {
-        html += `<div class="dashboard-message">${escapeHtml(data.dashboardMessage)}</div>`;
+        html += `<div class="dashboard-message">${escapeHtmlDisplay(data.dashboardMessage)}</div>`;
       }
       html += '<div id="hcSbStatus"></div>';   // filled by loadHcSbStatus (high councilors with a ward)
       html += '<div id="sbRiskList"></div>';   // filled by loadSbRisk (clerks / secretaries / presidency)
@@ -2436,7 +2436,7 @@
           html += `<a href="boundary-maps.html?uid=${encodeURIComponent(getActorUserId())}${window.__linkCode ? '&lk=' + encodeURIComponent(window.__linkCode) : ''}" target="_blank" class="stake-link stake-link-planner">🗺️ 16th ↔ 49th Boundary Planner</a>`;
         }
         stakeLinks.forEach(link => {
-          html += `<a href="${escapeHtml(link.url)}" target="_blank" class="stake-link">${escapeHtml(link.label)}</a>`;
+          html += `<a href="${escapeHtmlDisplay(/^(https?:|mailto:|slack:)/i.test(String(link.url || '').trim()) ? link.url : '#')}" target="_blank" rel="noopener" class="stake-link">${escapeHtmlDisplay(link.label)}</a>`;
         });
         html += `</div></div></div>`;
       }
@@ -2751,10 +2751,10 @@
             + 'vertical-align:middle">Release</span>'
           : '';
         const line = isRelease
-          ? `Being released <strong>from</strong> ${item.calling || 'N/A'} - ${item.unit || 'N/A'}`
-          : `${item.calling || 'N/A'} - ${item.unit || 'N/A'}`;
+          ? `Being released <strong>from</strong> ${escapeHtmlDisplay(item.calling || 'N/A')} - ${escapeHtmlDisplay(item.unit || 'N/A')}`
+          : `${escapeHtmlDisplay(item.calling || 'N/A')} - ${escapeHtmlDisplay(item.unit || 'N/A')}`;
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.memberName || item.member || 'N/A'}${badge}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.memberName || item.member || 'N/A')}${badge}</div></div>
           <div class="item-meta">${line}</div>
           ${(!isRelease && item.releases) ? '<div class="item-meta">Replaces <strong>' + item.releases + '</strong>, who is released from this calling</div>' : ''}
           ${routeLine((isRelease || item.type === 'release-only') ? 'release' : 'calling', 0)}
@@ -2936,8 +2936,8 @@
         ${hcProgressHtml(parts.map(x => x.item))}
         ${schedulePickerHtml(first.callingRefId || first.referenceId, first.scheduledStakeBusiness,
             parts.slice(1).map(x => x.item.callingRefId || x.item.referenceId))}
-        ${first.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(first.assignedToNames)}</div>` : ''}
-        <div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtml(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(first.displayText, apptText) : ''}</div>
+        ${first.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(first.assignedToNames)}</div>` : ''}
+        <div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(first.displayText, apptText) : ''}</div>
         <div class="item-actions" style="flex-direction:column;align-items:flex-start;gap:8px;">
           ${callings.map(row).join('')}${releases.map(row).join('')}
           ${callings.length > 1 ? `<div><button class="btn btn-success btn-sm" onclick="acceptAllInPair(this)">✓ Accept All ${callings.length} Callings</button></div>` : ''}
@@ -2983,9 +2983,9 @@
         const item = entry.single;
         const canReassign = userData.canReassign || false;
         const isCalling = item.type === 'extend-calling' || item.actionType === 'extend-calling';
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
         const apptText = item.appointmentStatus || 'Pending';
-        const appointmentStatusHtml = `<div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtml(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(item.displayText, apptText) : ''}</div>`;
+        const appointmentStatusHtml = `<div class="item-meta" style="${apptText === 'Pending' ? 'color:#856404' : 'color:#28a745'};font-style:italic;">Appointment: ${escapeHtmlDisplay(apptText)}${apptText !== 'Pending' ? gcalLinkHtml(item.displayText, apptText) : ''}</div>`;
 
         // Build appointment scheduling controls
         let appointmentControls = '';
@@ -3061,8 +3061,8 @@
         // The row's timestamp, when the payload has one, so the vote is verified server-side.
         const refArg = item.ref ? ", {ref: '" + String(item.ref).replace(/[^0-9A-Za-z:.\-+ ]/g, '') + "'}" : '';
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.memberName || item.member || 'N/A'}</div></div>
-          <div class="item-meta">${item.office || 'N/A'} - ${item.ward || 'N/A'}</div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.memberName || item.member || 'N/A')}</div></div>
+          <div class="item-meta">${escapeHtmlDisplay(item.office || 'N/A')} - ${escapeHtmlDisplay(item.ward || 'N/A')}</div>
           ${routeLine('ordination', 1)}
           ${item.urgency ? '<div class="item-meta" style="color:#dc3545;font-weight:600">⚠️ Urgent</div>' : ''}
           ${spNoteHtml(item.spNote)}
@@ -3083,9 +3083,9 @@
 
       items.forEach(item => {
         const canReassign = userData.canReassign || false;
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
         html += `<div class="item" id="item-${item.actionId}">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           ${item.notes ? '<div class="item-meta">' + item.notes + '</div>' : ''}
           ${item.dueDate ? '<div class="item-meta">Due: ' + item.dueDate + '</div>' : ''}
@@ -3105,11 +3105,11 @@
       html += '<div class="section-content expanded" id="section-appointments"><div class="section-inner">';
 
       items.forEach(item => {
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
-        const notesInfo = item.notes ? `<div class="item-meta" style="font-style:italic;">${escapeHtml(item.notes)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
+        const notesInfo = item.notes ? `<div class="item-meta" style="font-style:italic;">${escapeHtmlDisplay(item.notes)}</div>` : '';
 
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           ${notesInfo}
           <div class="item-actions">
@@ -3150,10 +3150,10 @@
       html += '<div class="section-content expanded" id="section-coordinateOrd"><div class="section-inner">';
 
       items.forEach(item => {
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
 
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           <div class="item-actions">
             <button class="btn btn-success" onclick="handleAction('${item.actionId}', 'coordinated', this)">✓ Coordinated</button>
@@ -3248,7 +3248,7 @@
       const appt = g.items.map(it => (String(it.notes || '').match(/Appointment:\s*(.+)/) || [])[1]).find(Boolean);
       return `<div class="item" id="item-${first.actionId}">
         <div class="item-header"><div class="item-title">🙏 ${escapeHtmlDisplay(g.name)} — set apart as ${escapeHtmlDisplay(g.items.map(saCallingOf).join(', '))}</div></div>
-        ${first.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(first.assignedToNames)}</div>` : ''}
+        ${first.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(first.assignedToNames)}</div>` : ''}
         ${appt ? `<div class="item-meta" style="color:#28a745;font-style:italic;">Appointment: ${escapeHtmlDisplay(appt)}</div>` : ''}
         <div class="item-meta" style="color:#666;font-style:italic;">One setting apart for all ${g.items.length} callings.</div>
         <div class="item-actions">
@@ -3304,7 +3304,7 @@
       groupSettingAparts(items, it => it.assignedToNames || '').forEach(entry => {
         if (entry.group) { html += renderSettingApartGroupCard(entry.group); return; }
         const item = entry.single;
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
         const ward = item.callingWard || wardFromDisplayText(item.displayText);
         const memberName = item.callingMember || String(item.displayText || '').split(' — ')[0];
 
@@ -3340,11 +3340,11 @@
 
         if (item.actionType === 'oou-record') {
           html += `<div class="item" id="item-${item.actionId}">
-            <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+            <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
             ${assignedInfo}
             <div class="item-meta" style="color:#856404;background:#fff3cd;padding:8px;border-radius:4px;margin-top:6px;">🏠 <strong>Out-of-Unit member</strong> — their record lives in another unit, so an out-of-unit record must be created in the YSA ward. Collect their contact info (the setting apart is a great moment) and submit it to the stake clerks here.</div>
             <div class="item-actions">
-              <button class="btn btn-primary" onclick="openOutOfUnitModal('${item.actionId}', '${escapeHtml(memberName).replace(/'/g, "\\'")}', '${escapeHtml(ward).replace(/'/g, "\\'")}')">📇 Fill Out Record Form</button>
+              <button class="btn btn-primary" onclick="openOutOfUnitModal('${item.actionId}', '${escapeHtml(memberName)}', '${escapeHtml(ward)}')">📇 Fill Out Record Form</button>
               <button class="btn btn-secondary" onclick="dismissOouRecord('${item.actionId}', this)">✓ Already Has an Out-of-Unit Record</button>
             </div>
           </div>`;
@@ -3361,7 +3361,7 @@
           : '';
 
         html += `<div class="item" id="item-${item.actionId}">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           ${ordainNote}
           ${oouNote}
@@ -3385,13 +3385,13 @@
         .filter(l => l && !/^(Waiting ids|Member|Calling|Ward|Kind|Since|Reminder|Settings):/i.test(l));
       if (!lines.length) return '';
       return '<div class="item-meta" style="line-height:1.5;">' + lines.map(l =>
-        /^(Still to respond|Waiting on):/i.test(l) ? '<strong>' + escapeHtml(l) + '</strong>' : escapeHtml(l)).join('<br>') + '</div>';
+        /^(Still to respond|Waiting on):/i.test(l) ? '<strong>' + escapeHtmlDisplay(l) + '</strong>' : escapeHtmlDisplay(l)).join('<br>') + '</div>';
     }
 
     // A release kept off stake business because its new calling fell through (2026-11-27,
     // CoreHeldRelease.js): the clerk announces it anyway or cancels it.
     function heldReleaseButtons(item) {
-      const ts = escapeHtml(String(item.callingRefId || item.referenceId || '')).replace(/'/g, "\\'");
+      const ts = escapeHtml(String(item.callingRefId || item.referenceId || ''));
       return `<button class="btn btn-success" onclick="heldReleaseProceed('${ts}', this)">✓ Put the release on stake business</button>
               <button class="btn btn-danger" onclick="heldReleaseCancel('${ts}', this)">✗ Cancel the release</button>`;
     }
@@ -3429,20 +3429,20 @@
       html += '<div class="section-content expanded" id="section-clerkReviews"><div class="section-inner">';
 
       items.forEach(item => {
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
         // Comment reviews: show the actual comment text; others: show the context note (calling/submitter info)
         const notesInfo = item.actionType === 'hc-nudge' ? hcNudgeNotesHtml(item.notes)
-          : item.actionType === 'held-release-review' ? `<div class="item-meta" style="line-height:1.5;">${escapeHtml(String(item.notes || '')).replace(/\n/g, '<br>')}</div>`
-          : (item.actionType !== 'clerk-review-comment' && item.notes) ? `<div class="item-meta">${escapeHtml(item.notes)}</div>` : '';
+          : item.actionType === 'held-release-review' ? `<div class="item-meta" style="line-height:1.5;">${escapeHtmlDisplay(String(item.notes || '')).replace(/\n/g, '<br>')}</div>`
+          : (item.actionType !== 'clerk-review-comment' && item.notes) ? `<div class="item-meta">${escapeHtmlDisplay(item.notes)}</div>` : '';
         // A note typed into the release-name field (2026-11-23): the backend moved it to the comments
         // with this prefix and released nobody. The clerk keeps it as a comment or deletes it.
         const RN_PREFIX = 'From the release field: ';
         const relNote = item.actionType === 'clerk-review-comment' && String(item.comment || '').indexOf(RN_PREFIX) !== -1;
         const commentInfo = (item.actionType !== 'clerk-review-comment' || !item.comment) ? ''
           : relNote ? String(item.comment).split('\n').filter(l => l.indexOf('Release field details: ') !== 0).map(l => l.indexOf(RN_PREFIX) === 0
-                ? `<div class="item-meta" style="padding:8px;border-radius:6px;background:#fff3cd;color:#664d03;">Typed where the name of the person being released goes — so nobody is being released:<br>"${escapeHtml(l.slice(RN_PREFIX.length))}"</div>`
-                : (l.trim() ? `<div class="item-meta">Comment: "${escapeHtml(l)}"</div>` : '')).join('')
-          : `<div class="item-meta">Comment: "${escapeHtml(item.comment)}"</div>`;
+                ? `<div class="item-meta" style="padding:8px;border-radius:6px;background:#fff3cd;color:#664d03;">Typed where the name of the person being released goes — so nobody is being released:<br>"${escapeHtmlDisplay(l.slice(RN_PREFIX.length))}"</div>`
+                : (l.trim() ? `<div class="item-meta">Comment: "${escapeHtmlDisplay(l)}"</div>` : '')).join('')
+          : `<div class="item-meta">Comment: "${escapeHtmlDisplay(item.comment)}"</div>`;
 
         let actionButtons = '';
         if (item.actionType === 'hc-nudge') {
@@ -3476,7 +3476,7 @@
         }
 
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           ${notesInfo}
           ${commentInfo}
@@ -3519,10 +3519,10 @@
       html += '<div class="section-content expanded" id="section-interviews"><div class="section-inner">';
 
       items.forEach(item => {
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
 
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           <div class="item-actions">
             <button class="btn btn-success" onclick="handleAction('${item.actionId}', 'scheduled', this)">✓ Scheduled</button>
@@ -3539,7 +3539,7 @@
       html += '<div class="section-content expanded" id="section-ordInterviewSched"><div class="section-inner">';
 
       const spOptions = stakePresidency.map(sp =>
-        `<option value="${escapeHtml(sp.id)}">${escapeHtml(sp.name)}</option>`
+        `<option value="${escapeHtmlDisplay(sp.id)}">${escapeHtmlDisplay(sp.name)}</option>`
       ).join('');
 
       items.forEach(item => {
@@ -3649,7 +3649,7 @@
           + (item.spIsPast ? '' : (it.id
               ? ` <button class="btn btn-secondary btn-sm" style="margin-left:4px" onclick="sbSpPostponeOpen('${escapeHtml(id)}','${escapeHtml(it.id)}','${escapeHtml(item.spWard)}','${escapeHtml(item.spSunday)}',this)">Postpone…</button>`
               : ' <span style="color:#868e96;font-size:12px">(postpone from Sheet Views)</span>'))
-          + `<div class="sbsp-pp" id="sbspPP_${escapeHtml(it.id || '')}"></div></li>`).join('');
+          + `<div class="sbsp-pp" id="sbspPP_${escapeHtmlDisplay(it.id || '')}"></div></li>`).join('');
         const opts = (stakePresidency || []).map(p => `<option value="${escapeHtmlDisplay(p.id)}">${escapeHtmlDisplay(p.name)}</option>`).join('');
         html += `<div class="item">
           <div class="item-header"><div class="item-title">${esc(item.spWard)} — ${esc(item.spDateLabel)}</div></div>
@@ -3659,7 +3659,7 @@
           ${item.spIsPast
             ? `<div class="item-actions"><button class="btn btn-secondary" onclick="sbSpDismiss('${escapeHtml(id)}',this)">Dismiss (the Sunday has passed)</button></div>`
             : `<div class="item-actions" style="flex-wrap:wrap">
-                 <select class="form-select" id="sbspWho_${escapeHtml(id)}" aria-label="Who conducts" style="width:auto;max-width:260px;font-size:13px">
+                 <select class="form-select" id="sbspWho_${escapeHtmlDisplay(id)}" aria-label="Who conducts" style="width:auto;max-width:260px;font-size:13px">
                    <option value="">Choose a member of the stake presidency…</option>${opts}
                  </select>
                  <button class="btn btn-success" onclick="sbSpChoose('${escapeHtml(id)}',this)">Assign</button>
@@ -3690,7 +3690,7 @@
         const later = ((d && d.sundays) || []).filter(x => x.available && x.ymd > sunday);
         if (!later.length) throw new Error('no open Sunday found');
         box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px">
-            <select class="form-select" id="sbspPPd_${escapeHtml(rowId)}" aria-label="Postpone to" style="width:auto;font-size:13px">${later.map(x => `<option value="${x.ymd}">${escapeHtmlDisplay(x.label)}</option>`).join('')}</select>
+            <select class="form-select" id="sbspPPd_${escapeHtmlDisplay(rowId)}" aria-label="Postpone to" style="width:auto;font-size:13px">${later.map(x => `<option value="${x.ymd}">${escapeHtmlDisplay(x.label)}</option>`).join('')}</select>
             <button class="btn btn-primary btn-sm" onclick="sbSpPostpone('${escapeHtml(id)}','${escapeHtml(rowId)}',this)">Postpone</button></div>`;
       } catch (e) { box.innerHTML = '<span style="color:#b3261e;font-size:12px">Could not load Sundays: ' + escapeHtmlDisplay(e.message || String(e)) + '</span>'; }
     }
@@ -3718,9 +3718,9 @@
       html += '<div class="section-content expanded" id="section-sbReplace"><div class="section-inner">';
 
       const spOptions = (stakePresidency || []).map(sp =>
-        `<option value="${escapeHtml(sp.id)}">${escapeHtml(sp.name)}</option>`).join('');
+        `<option value="${escapeHtmlDisplay(sp.id)}">${escapeHtmlDisplay(sp.name)}</option>`).join('');
       const hcOptions = (highCouncilors || []).map(hc =>
-        `<option value="${escapeHtml(hc.id)}">${escapeHtml(hc.name)}</option>`).join('');
+        `<option value="${escapeHtmlDisplay(hc.id)}">${escapeHtmlDisplay(hc.name)}</option>`).join('');
 
       items.forEach(item => {
         const past = !!item.rpIsPast;
@@ -3803,9 +3803,9 @@
       html += '<div class="section-content expanded" id="section-settingApartAssign"><div class="section-inner">';
 
       const spOptions = (stakePresidency || []).map(sp =>
-        `<option value="${escapeHtml(sp.id)}">${escapeHtml(sp.name)}</option>`).join('');
+        `<option value="${escapeHtmlDisplay(sp.id)}">${escapeHtmlDisplay(sp.name)}</option>`).join('');
       const hcOptions = (highCouncilors || []).map(hc =>
-        `<option value="${escapeHtml(hc.id)}">${escapeHtml(hc.name)}</option>`).join('');
+        `<option value="${escapeHtmlDisplay(hc.id)}">${escapeHtmlDisplay(hc.name)}</option>`).join('');
 
       groupSettingAparts(items).forEach(entry => {
         if (entry.group) {
@@ -4001,11 +4001,11 @@
       html += '<div class="section-content expanded" id="section-extendAssign"><div class="section-inner">';
 
       const spOptions = (stakePresidency || []).map(sp =>
-        `<option value="${escapeHtml(sp.id)}">${escapeHtml(sp.name)}</option>`
+        `<option value="${escapeHtmlDisplay(sp.id)}">${escapeHtmlDisplay(sp.name)}</option>`
       ).join('');
       // Ward-level callings can also be extended by a high councilor.
       const hcOptions = (highCouncilors || []).map(hc =>
-        `<option value="${escapeHtml(hc.id)}">${escapeHtml(hc.name)}</option>`
+        `<option value="${escapeHtmlDisplay(hc.id)}">${escapeHtmlDisplay(hc.name)}</option>`
       ).join('');
 
       groupExtendPairs(items).forEach(entry => {
@@ -4417,14 +4417,14 @@
       }
 
       items.forEach(item => {
-        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtml(item.assignedToNames)}</div>` : '';
+        const assignedInfo = item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '';
         // Show the channel name (often the raw ID when bot scopes don't resolve
         // it) as plain context, plus a separate friendly link to the message.
         // Suppress the channel label entirely if it's just a channel ID — too
         // noisy and not informative.
         const channelLabel = item.notes ? String(item.notes).trim() : '';
         const looksLikeChannelId = /^#C[A-Z0-9]+$/.test(channelLabel);
-        const channelText = (channelLabel && !looksLikeChannelId) ? escapeHtml(channelLabel) + ' · ' : '';
+        const channelText = (channelLabel && !looksLikeChannelId) ? escapeHtmlDisplay(channelLabel) + ' · ' : '';
         const openUrl = item.permalink ? buildSlackOpenUrl(item.permalink) : '';
         const linkTarget = (openUrl && openUrl.indexOf('slack://') === 0) ? '' : ' target="_blank" rel="noopener"';
         const notesInfo = (channelLabel || openUrl)
@@ -4434,7 +4434,7 @@
           : '';
 
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
           ${assignedInfo}
           ${notesInfo}
           <div class="item-actions">
@@ -4453,13 +4453,13 @@
 
       items.forEach(item => {
         const statusBadge = item.status === 'Completed' ?
-          `<span style="color:#28a745;font-weight:600">✓ Completed${item.completedBy ? ' by ' + escapeHtml(item.completedBy) : ''}</span>` :
+          `<span style="color:#28a745;font-weight:600">✓ Completed${item.completedBy ? ' by ' + escapeHtmlDisplay(item.completedBy) : ''}</span>` :
           '<span style="color:#666">Open</span>';
 
         html += `<div class="item">
-          <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
-          <div class="item-meta">Assigned to: ${escapeHtml(item.assignedToName || 'Unknown')} • ${statusBadge}</div>
-          ${item.dueDate ? '<div class="item-meta">Due: ' + escapeHtml(item.dueDate) + '</div>' : ''}
+          <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
+          <div class="item-meta">Assigned to: ${escapeHtmlDisplay(item.assignedToName || 'Unknown')} • ${statusBadge}</div>
+          ${item.dueDate ? '<div class="item-meta">Due: ' + escapeHtmlDisplay(item.dueDate) + '</div>' : ''}
         </div>`;
       });
 
@@ -4483,8 +4483,8 @@
           // up the CA row by referenceId and flips col AR.
           return `<button class="btn btn-success" onclick="handleAction('${a}', 'setApart', this)">✓ Set Apart</button>`;
         case 'oou-record': {
-          const oouWard = escapeHtml(item.callingWard || wardFromDisplayText(item.displayText)).replace(/'/g, "\\'");
-          const oouMember = escapeHtml(item.callingMember || String(item.displayText || '').split(' — ')[0]).replace(/'/g, "\\'");
+          const oouWard = escapeHtml(item.callingWard || wardFromDisplayText(item.displayText));
+          const oouMember = escapeHtml(item.callingMember || String(item.displayText || '').split(' — ')[0]);
           return `<button class="btn btn-primary" onclick="openOutOfUnitModal('${a}', '${oouMember}', '${oouWard}')">📇 Fill Out Record Form</button>
                   <button class="btn btn-secondary" onclick="dismissOouRecord('${a}', this)">✓ Already Has an Out-of-Unit Record</button>`;
         }
@@ -4738,7 +4738,7 @@
           }
 
           groupOpenHtml.push( `<div class="item" id="item-${item.actionId}">
-            <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+            <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
             ${item.assignedToNames ? '<div class="item-meta">Assigned to: ' + escapeHtmlDisplay(item.assignedToNames) + '</div>' : ''}
             ${isExtend ? sbRiskSlot(item.callingRefId || item.referenceId) : ''}
             ${item.actionType === 'hc-nudge' ? hcNudgeNotesHtml(item.notes) : (item.notes && !item.assignedToNames ? '<div class="item-meta">' + escapeHtmlDisplay(item.notes) + '</div>' : '')}
@@ -4793,7 +4793,7 @@
         // being expanded.
         ccGroupItems(completedItems).forEach(bucket => {
           const rows = bucket.items.map(item => `<div class="item" id="item-${item.actionId}">
-            <div class="item-header"><div class="item-title">${item.displayText || 'N/A'}</div></div>
+            <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
             ${item.assignedToNames ? '<div class="item-meta">Assigned to: ' + escapeHtmlDisplay(item.assignedToNames) + '</div>' : ''}
             <div class="item-meta" style="color:#28a745">✓ Completed by ${escapeHtmlDisplay(item.completedBy || 'Unknown')}</div>
             <div class="item-actions">
@@ -5438,16 +5438,16 @@
       let h = '<select id="' + id + '" class="form-input" style="font-size:13px;padding:5px 7px;min-width:150px;"'
             + ' onchange="onConductingPick(' + r.row + ')">';
       h += '<option value=""' + (cur ? '' : ' selected') + '>—</option>';
-      if (cur && !known) h += '<option value="' + escapeHtml(cur) + '" selected>' + escapeHtmlDisplay(cur) + '</option>';
+      if (cur && !known) h += '<option value="' + escapeHtmlDisplay(cur) + '" selected>' + escapeHtmlDisplay(cur) + '</option>';
       CONDUCTING_LITERALS.forEach(v => {
-        h += '<option value="' + escapeHtml(v) + '"' + (v === cur ? ' selected' : '') + '>' + escapeHtmlDisplay(v) + '</option>';
+        h += '<option value="' + escapeHtmlDisplay(v) + '"' + (v === cur ? ' selected' : '') + '>' + escapeHtmlDisplay(v) + '</option>';
       });
       ['Stake Presidency', 'High Council'].forEach(group => {
         const inGroup = people.filter(p => p.group === group);
         if (!inGroup.length) return;
-        h += '<optgroup label="' + escapeHtml(group) + '">';
+        h += '<optgroup label="' + escapeHtmlDisplay(group) + '">';
         inGroup.forEach(p => {
-          h += '<option value="' + escapeHtml(p.name) + '" data-id="' + escapeHtml(p.id) + '"'
+          h += '<option value="' + escapeHtmlDisplay(p.name) + '" data-id="' + escapeHtmlDisplay(p.id) + '"'
              + (p.name === cur ? ' selected' : '') + '>' + escapeHtmlDisplay(p.name)
              + (p.away ? ' (away)' : '') + '</option>';
         });
@@ -5519,15 +5519,15 @@
       const names = [''].concat(hcs);
       if (value && names.indexOf(value) === -1) names.push(value);
       return '<select id="assign_' + row + '_' + field + '" class="form-input" style="font-size:13px;padding:5px 7px;min-width:130px;"'
-        + ' onchange="saveAssignment(' + row + ', \'' + field + '\', this)" data-was="' + escapeHtml(value || '') + '">'
-        + names.map(n => '<option value="' + escapeHtml(n) + '"' + (n === (value || '') ? ' selected' : '') + '>' + (n ? escapeHtml(n) : '— none —') + '</option>').join('')
+        + ' onchange="saveAssignment(' + row + ', \'' + field + '\', this)" data-was="' + escapeHtmlDisplay(value || '') + '">'
+        + names.map(n => '<option value="' + escapeHtmlDisplay(n) + '"' + (n === (value || '') ? ' selected' : '') + '>' + (n ? escapeHtmlDisplay(n) : '— none —') + '</option>').join('')
         + '</select>';
     }
 
     function assignCell(row, field, value, wide) {
       const id = 'assign_' + row + '_' + field;
       return '<input id="' + id + '" class="form-input" style="font-size:13px;padding:5px 7px;min-width:' + (wide ? '160px' : '110px') + ';"'
-        + ' value="' + escapeHtml(value || '') + '"'
+        + ' value="' + escapeHtmlDisplay(value || '') + '"'
         + ' onchange="saveAssignment(' + row + ', \'' + field + '\', this)">';
     }
 
@@ -6607,9 +6607,15 @@
     }
 
     // Helper Functions
+    // For a value placed inside a JavaScript string in an onclick="…('HERE')…" attribute. Escapes
+    // for the JS string (backslash, apostrophe, line breaks) and then for the HTML attribute around
+    // it (& < > "). Until 2026-12-05 it escaped only the apostrophe, and was also used for plain
+    // text — where it showed "O\'Brien" and let markup through (review item 13). For text and for
+    // attribute values use escapeHtmlDisplay.
     function escapeHtml(text) {
-      if (!text) return '';
-      return String(text).replace(/'/g, '\\\'');
+      if (text === null || text === undefined || text === '') return '';
+      return String(text).replace(/\\/g, '\\\\').replace(/'/g, '\\\'').replace(/\r?\n/g, '\\n')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     // UI Functions
@@ -7693,12 +7699,12 @@
     function msAssignControls(kind, taskId, allowHC) {
       if (!taskId || !actorCanReassign()) return '';
       const d = currentData || {};
-      const opt = (x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`;
+      const opt = (x) => `<option value="${escapeHtmlDisplay(x.id)}">${escapeHtmlDisplay(x.name)}</option>`;
       const sp = (d.stakePresidency || []).map(opt).join('');
       const hc = (d.highCouncilors || []).map(opt).join('');
       const me = getActorUserId();
       const mine = (userData && userData.isPresidency && (d.stakePresidency || []).some(x => x.id === me))
-        ? `<option value="${escapeHtml(me)}">🙋 Me</option>` : '';
+        ? `<option value="${escapeHtmlDisplay(me)}">🙋 Me</option>` : '';
       const opts = mine + (allowHC ? `<optgroup label="Stake Presidency">${sp}</optgroup><optgroup label="High Council">${hc}</optgroup>` : sp);
       const k = escapeHtml(taskId);
       const small = 'font-size:12px;padding:2px 4px;height:auto;width:auto;';
@@ -8596,11 +8602,11 @@
           // (planSettingApart). Once the real task exists (it.t) it is changed from that task instead.
           const canChange = canPlanSetApart() && !isMarked && it.k && !it.t;
           const sp = (currentData && currentData.stakePresidency) || [], hcs = (currentData && currentData.highCouncilors) || [];
-          const opt = x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`;
+          const opt = x => `<option value="${escapeHtmlDisplay(x.id)}">${escapeHtmlDisplay(x.name)}</option>`;
           const changer = canChange ? ` <a href="#" style="font-weight:400;font-size:12px;" onclick="event.preventDefault();this.nextElementSibling.style.display='inline-flex';this.style.display='none';">↻ Reassign</a>
             <span style="display:none;gap:4px;align-items:center;margin-left:4px;">
               <select class="form-input" style="font-size:12px;padding:2px 4px;height:auto;width:auto;max-width:190px;">
-                <option value="">Who sets apart?</option>${it.h ? '<option value="__default">↩︎ Back to ' + (it.o ? escapeHtml(it.o) : 'the usual assignment') + '</option>' : ''}
+                <option value="">Who sets apart?</option>${it.h ? '<option value="__default">↩︎ Back to ' + (it.o ? escapeHtmlDisplay(it.o) : 'the usual assignment') + '</option>' : ''}
                 <optgroup label="Stake Presidency">${sp.map(opt).join('')}</optgroup><optgroup label="High Council">${hcs.map(opt).join('')}</optgroup>
               </select>
               <button class="btn btn-primary btn-sm" style="padding:2px 10px;font-size:12px;" onclick="planSettingApart(${Number(it.k)}, this)">Save</button>
