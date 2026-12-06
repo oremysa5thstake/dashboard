@@ -5068,7 +5068,29 @@
         }
       });
     }
-    function _applyPendingOverlays(data) { _srApplyPending(data); _voteApplyPending(data); }
+    // A rescheduled appointment (2026-12-05): the save is queued and takes ~15s to come back, and
+    // until then the card kept its old time, so the change looked lost. Show the new time on that
+    // card at once; drop it when the server's copy has changed (or after two minutes).
+    const _pendingAppt = {};   // actionId -> { text, was, at }
+    function _apptApplyPending(data) {
+      if (!data || !Object.keys(_pendingAppt).length) return;
+      const visit = v => {
+        if (Array.isArray(v)) { v.forEach(visit); return; }
+        if (!v || typeof v !== 'object') return;
+        const p = v.actionId && _pendingAppt[v.actionId];
+        if (p) {
+          const cur = String(v.appointmentStatus || '');
+          if (Date.now() - p.at > 120000 || (cur !== p.was && cur !== p.text)) delete _pendingAppt[v.actionId];
+          else {
+            v.appointmentStatus = p.text;
+            if (/Appointment:/.test(String(v.notes || ''))) v.notes = String(v.notes).replace(/Appointment:.*/, 'Appointment: ' + p.text);
+          }
+        }
+        Object.keys(v).forEach(k => { if (v[k] && typeof v[k] === 'object') visit(v[k]); });
+      };
+      visit(data);
+    }
+    function _applyPendingOverlays(data) { _srApplyPending(data); _voteApplyPending(data); _apptApplyPending(data); }
 
     async function recordVoteFor(rowIndex, column, type, name, verb, btn, ref, approverId) {
       if (!confirm('Record ' + verb + ' from ' + name + '?\n\nOnly do this if they have actually given it.')) return;
@@ -6967,14 +6989,24 @@
 
       setSyncing(true);
       try {
-        await performAction('rescheduleAppointment', {
-          itemId: currentRescheduleId,
+        const id = currentRescheduleId;
+        const res = await performAction('rescheduleAppointment', {
+          itemId: id,
           appointmentDate: dateVal,
           appointmentTime: timeVal
         });
         showToast('Appointment rescheduled', 'success');
         closeRescheduleModal();
-        scheduleSilentRefresh(1000);
+        // Show the new time on the card now; the saved copy follows in ~15s.
+        if (!DEMO_MODE && currentData) {
+          const it = _findDashItem(id);
+          _pendingAppt[id] = { text: demoFormatDateTime(dateVal + 'T' + timeVal), was: String((it && it.appointmentStatus) || ''), at: Date.now() };
+          _applyPendingOverlays(currentData);
+          const scrollY = window.scrollY;
+          onDataLoaded(currentData);
+          requestAnimationFrame(() => window.scrollTo(0, scrollY));
+        }
+        if (!(res && res.queued)) scheduleSilentRefresh(1000);
       } catch (error) {
         showToast('Error rescheduling appointment: ' + error.message, 'error');
       } finally {
