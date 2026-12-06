@@ -9668,22 +9668,6 @@
       }
     }
 
-    async function handleReportSustaining(actionId, btn) {
-      const itemEl = btn ? btn.closest('.item') : null;
-      if (itemEl) { itemEl.style.transition = 'opacity 0.2s'; itemEl.style.opacity = '0.25'; itemEl.style.pointerEvents = 'none'; }
-      setSyncing(true);
-      try {
-        await performAction('reportSustaining', { itemId: actionId });
-        if (itemEl) itemEl.remove();
-        showToast('Sustaining reported', 'success');
-        scheduleSilentRefresh(1000);
-      } catch (error) {
-        showToast('Error: ' + error.message, 'error');
-        if (itemEl) { itemEl.style.opacity = '1'; itemEl.style.pointerEvents = ''; }
-      } finally {
-        setSyncing(false);
-      }
-    }
 
     async function handleTransferOrdinationNotification(actionId, btn) {
       const sel = document.getElementById('hcTransfer_' + actionId);
