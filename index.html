@@ -1772,7 +1772,7 @@
     }
     async function hpAlready(ts, member, calling, btn) {
       const who = member || 'this brother';
-      if (!confirm('Is ' + who + ' already a High Priest?\n\nOK — record him as a High Priest and take the ordination off this calling: the agenda will read "Sustain", and he will only be set apart. No message is sent.')) return;
+      if (!confirm('Is ' + who + ' already a High Priest?' + (calling ? ' (' + calling + ')' : '') + '\n\nOK — record him as a High Priest and take the ordination off this calling: the agenda will read "Sustain", and he will only be set apart. No message is sent.')) return;
       const label = btn.textContent; btn.disabled = true; btn.textContent = '…';
       try {
         const d = await performAction('hpAlreadyHighPriest', ts ? { ts: ts } : { member: member, calling: calling });
@@ -6152,6 +6152,8 @@
           '<li><b>Primary Notifications:</b> For tasks assigned to you (callings to extend, clerk reviews, etc.).</li>' +
           '<li><b>CC Notifications:</b> For items you\'re only copied on for visibility.</li>' +
           '</ul>' +
+          '<p><b>Daily email only</b> (Primary): no Slack messages for your own tasks — they come in the morning email instead. Your own tasks are never switched off completely.</p>' +
+          '<p><b>None</b> (CC): no messages and no emails about items you are only copied on.</p>' +
           '<p style="font-size:12px;color:#666;font-style:italic;">Approval requests are always sent immediately. Urgent items override your preference.</p>'
       }
     };
@@ -8327,16 +8329,17 @@
       html += '<div class="section-content expanded"><div class="section-inner">';
 
       html += '<div class="settings-group"><div class="settings-label">Primary Notifications</div>';
-      html += '<div style="font-size:12px;color:#666;margin-bottom:8px;">For tasks assigned to you, callings to extend, clerk reviews, etc.</div>';
+      html += '<div style="font-size:12px;color:#666;margin-bottom:8px;">For tasks assigned to you, callings to extend, clerk reviews, etc. Your own tasks are never switched off completely: "Daily email only" sends no Slack messages, just the morning email.</div>';
       html += '<div class="radio-group">';
       opts.forEach(o => {
         const isSelected = s.primaryPref === o || (!s.primaryPref && o === 'Immediately');
-        html += '<div class="radio-option' + (isSelected ? ' selected' : '') + '" onclick="saveSetting(\'primaryPref\',\'' + o + '\',this)">' + o + '</div>';
+        // Saved as "None" (Stake Callings col M); for your own tasks that means the morning email only.
+        html += '<div class="radio-option' + (isSelected ? ' selected' : '') + '" onclick="saveSetting(\'primaryPref\',\'' + o + '\',this)">' + (o === 'None' ? 'Daily email only' : o) + '</div>';
       });
       html += '</div></div>';
 
       html += '<div class="settings-group"><div class="settings-label">CC Notifications</div>';
-      html += '<div style="font-size:12px;color:#666;margin-bottom:8px;">For items you\'re CC\'d on</div>';
+      html += '<div style="font-size:12px;color:#666;margin-bottom:8px;">For items you\'re CC\'d on. "None" means no messages and no emails about them.</div>';
       html += '<div class="radio-group">';
       opts.forEach(o => {
         const isSelected = s.ccPref === o || (!s.ccPref && o === 'Immediately');
