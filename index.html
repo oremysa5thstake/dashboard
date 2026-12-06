@@ -5115,7 +5115,44 @@
       onDataLoaded(currentData);
       requestAnimationFrame(() => window.scrollTo(0, scrollY));
     }
-    function _applyPendingOverlays(data) { _srApplyPending(data); _voteApplyPending(data); _apptApplyPending(data); }
+    // "The card comes back" (2026-12-05, review item 24). A card you have just answered is removed
+    // from the screen at once, but the next reading of the dashboard can still be older than your
+    // answer (the save is queued; a direct save reaches the database a minute or two later; a reload
+    // inside those seconds starts from scratch) — and the card reappeared, inviting a second press.
+    // Every card answered through handleAction is remembered by its task id for three minutes and
+    // left out of whatever is drawn, in this tab and across a reload (sessionStorage). If the
+    // answer really did not take, the card is back after three minutes.
+    const ACTIONED_MS = 180000;
+    let _actioned = {};
+    try { _actioned = JSON.parse(sessionStorage.getItem('actionedCards') || '{}') || {}; } catch (e) { _actioned = {}; }
+    function _noteActioned(actionId) {
+      const id = String(actionId || '').split('_SOURCEROW_')[0];
+      // Not approvals: their id is a row position ("calling_12"), which another calling can take
+      // over when a row is added — they have their own overlay (_pendingVotes).
+      if (!id || DEMO_MODE || /^(calling|ordination)_\d+$/.test(id)) return;
+      _actioned[id] = Date.now();
+      try { sessionStorage.setItem('actionedCards', JSON.stringify(_actioned)); } catch (e) {}
+    }
+    function _actionedApplyPending(data) {
+      const now = Date.now();
+      let live = 0;
+      Object.keys(_actioned).forEach(k => { if (now - _actioned[k] > ACTIONED_MS) delete _actioned[k]; else live++; });
+      if (!data || !live || p2ViewingTarget()) return;
+      const prune = v => {
+        if (!v || typeof v !== 'object') return;
+        Object.keys(v).forEach(k => {
+          const x = v[k];
+          if (Array.isArray(x)) {
+            if (x.some(it => it && typeof it === 'object' && it.actionId && _actioned[String(it.actionId)])) {
+              v[k] = x.filter(it => !(it && typeof it === 'object' && it.actionId && _actioned[String(it.actionId)]));
+            }
+            v[k].forEach(prune);
+          } else if (x && typeof x === 'object') prune(x);
+        });
+      };
+      prune(data);
+    }
+    function _applyPendingOverlays(data) { _srApplyPending(data); _voteApplyPending(data); _apptApplyPending(data); _actionedApplyPending(data); }
 
     async function recordVoteFor(rowIndex, column, type, name, verb, btn, ref, approverId) {
       if (!confirm('Record ' + verb + ' from ' + name + '?\n\nOnly do this if they have actually given it.')) return;
@@ -5737,6 +5774,7 @@
       setSyncing(true);
       try {
         const res = await performAction('undoAction', { logId: logId });
+        _actioned = {}; try { sessionStorage.removeItem('actionedCards'); } catch (e) {}   // an undone task must show again at once
         showToast('Action undone' + (res.warning ? ' — ' + res.warning : ''), 'success');
         _undoListLoaded = false;
         await loadUndoList();
@@ -6760,6 +6798,7 @@
 
       try {
         await performAction(action, Object.assign({ itemId: actionId }, extra || {}));
+        _noteActioned(actionId);   // keep it off the screen through the next few stale readings
         if (itemEl) itemEl.remove();
         if (cardEl && !cardEl.querySelector('.pair-part')) cardEl.remove();
         else if (cardEl) {
