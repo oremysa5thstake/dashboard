@@ -1036,7 +1036,9 @@
 
     // Debounce helper
     let settingSaveTimers = {};
+    let settingPending = {};   // key → value not yet sent (its 500ms timer has not fired)
     function debouncedSaveSetting(key, val, element) {
+      settingPending[key] = val;
       // Clear existing timer for this setting
       if (settingSaveTimers[key]) {
         clearTimeout(settingSaveTimers[key]);
@@ -1049,6 +1051,7 @@
 
       // Debounce the actual save
       settingSaveTimers[key] = setTimeout(async () => {
+        delete settingPending[key]; delete settingSaveTimers[key];
         try {
           await performAction('saveSetting', { key: key, value: val });
           showToast('Setting saved', 'success');
@@ -8356,13 +8359,15 @@
         }
         settingSaveTimers = {};
 
-        // Force save current settings to backend
-        if (currentData.settings) {
+        // Send only the changes still waiting on their timer — re-saving every setting on close
+        // was one backend call each, for nothing (review Tier 5).
+        const pending = settingPending; settingPending = {};
+        if (Object.keys(pending).length) {
           try {
-            for (let key in currentData.settings) {
-              await performAction('saveSetting', { key: key, value: currentData.settings[key] });
+            for (let key in pending) {
+              await performAction('saveSetting', { key: key, value: pending[key] });
             }
-            console.log('Settings force-saved on close');
+            console.log('Pending settings saved on close');
           } catch (error) {
             console.error('Error force-saving settings:', error);
             showToast('Error saving settings', 'error');
@@ -10291,6 +10296,8 @@
         });
         if (!s.marcusExtended) add({
           actionId: 'DEMO_EXT_MARCUS', actionType: 'extend-release', type: 'extend-release',
+          // Same calling fields real items carry (dash SQL calling_ctx): a release on a calling row is 'Called'.
+          callingRefId: 'demo-c1', scheduledStakeBusiness: (demoState.sched || {}).c1 || '', callingAction: 'Called', callingStatus: 'Standard', callingMember: DEMO_CAST.porter, callingTitle: 'Elders Quorum Second Counselor', callingWard: DEMO_WARD,
           displayText: 'Extend release to ' + DEMO_CAST.marcus + ' from Elders Quorum Second Counselor (' + DEMO_WARD + ')',
           assignedToNames: hcName
         });
@@ -10357,6 +10364,7 @@
         });
         if (demoItemApproved('r1') && !s.desmondExtended) add({
           actionId: 'DEMO_EXT_DESMOND', actionType: 'extend-release', type: 'extend-release', callingAction: 'Released',
+          callingRefId: 'demo-r1', scheduledStakeBusiness: (demoState.sched || {}).r1 || '', callingStatus: 'Standard', callingMember: DEMO_CAST.desmond, callingTitle: 'Ward Clerk', callingWard: DEMO_WARD,
           displayText: 'Extend release to ' + DEMO_CAST.desmond + ' from Ward Clerk (' + DEMO_WARD + ')',
           assignedToNames: DEMO_SP[0]
         });
@@ -10469,6 +10477,7 @@
         });
         if (!s.marcusExtended) data.extendItems.push({
           actionId: 'DEMO_EXT_MARCUS', type: 'extend-release', actionType: 'extend-release',
+          callingRefId: 'demo-c1', scheduledStakeBusiness: (demoState.sched || {}).c1 || '', callingAction: 'Called', callingStatus: 'Standard', callingMember: DEMO_CAST.porter, callingTitle: 'Elders Quorum Second Counselor', callingWard: DEMO_WARD,
           displayText: 'Extend release to ' + DEMO_CAST.marcus + ' from Elders Quorum Second Counselor (' + DEMO_WARD + ')'
         });
       }
@@ -10624,6 +10633,7 @@
         });
         if (demoItemApproved('r1') && !s.desmondExtended) data.extendItems.push({
           actionId: 'DEMO_EXT_DESMOND', type: 'extend-release', actionType: 'extend-release', callingAction: 'Released',
+          callingRefId: 'demo-r1', scheduledStakeBusiness: (demoState.sched || {}).r1 || '', callingStatus: 'Standard', callingMember: DEMO_CAST.desmond, callingTitle: 'Ward Clerk', callingWard: DEMO_WARD,
           displayText: 'Extend release to ' + DEMO_CAST.desmond + ' from Ward Clerk (' + DEMO_WARD + ')',
           assignedToNames: DEMO_SP[0]
         });

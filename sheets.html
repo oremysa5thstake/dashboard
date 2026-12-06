@@ -2126,23 +2126,26 @@ function demoRows(which) {
           conducts_sustaining:'High Councilor', times_used:2 }),
     ];
   }
+  // Same fields as the real grid (grid_rows_for 'ordinations'): votes is "N of 15" text with
+  // allSustained beside it, and the sustained date is `sustained` (review Tier 5).
   if (which === 'ordinations') return [
-    { member:'Dallin Whitmer', ward:W, office:'Elder', status:'ordained',
-      submitted_by:'Bishop Ledger', stake_interview_at:'2026-08-02',
+    { _key:'2026-07-20T18:00:00.000Z', member:'Dallin Whitmer', ward:W, office:'Elder', status:'ordained',
+      submitted_by:'Bishop Ledger', urgency:'Standard', bishop_interview_date:'2026-07-12',
+      bishop_submission_date:'2026-07-19', stake_interview_at:'2026-08-02',
       anticipated_sustaining_date:'2026-08-09', preferred_ordination_date:'2026-08-16',
-      votes:Object.fromEntries(['D_SP','D_1C','D_2C',...Array.from({length:12},(_,i)=>'D_HC'+i)]
-        .map(k=>[k,'approve'])), approved_count:15,
-      sustained_at:'2026-08-09', ordained_at:'2026-08-16', ordainer:'Bro. Demoson (you)',
-      ordainer_office:'High Priest', ordainer_mrn:null, stake_rep:'Pres. Nielsen',
+      votes:'15 of 15', allSustained:true, added_to_stake_business:true,
+      sustained:'2026-08-09', ordained_at:'2026-08-16', ordainer:'Bro. Demoson (you)',
+      ordainer_birthdate:'', ordainer_office:'High Priest', ordainer_mrn:'', stake_rep:'Pres. Nielsen',
       stake_rep_calling:'Stake Presidency Second Counselor', recorded_on_lcr:true,
       certificate_printed:true, certificate_signed:true, certificate_delivered:false,
       ratified:false },
-    { member:'Tanner Holbrook', ward:'32nd Ward', office:'High Priest', status:'approved',
-      submitted_by:'Pres. Smith', stake_interview_at:'2026-08-24',
-      anticipated_sustaining_date:'2026-08-30', preferred_ordination_date:null,
-      votes:{ D_SP:'approve', D_1C:'approve', D_2C:'approve' }, approved_count:3,
-      sustained_at:null, ordained_at:null, ordainer:null, ordainer_office:null,
-      ordainer_mrn:null, stake_rep:null, stake_rep_calling:null, recorded_on_lcr:false,
+    { _key:'2026-08-10T18:00:00.000Z', member:'Tanner Holbrook', ward:'32nd Ward', office:'High Priest', status:'interviewed',
+      submitted_by:'Pres. Smith', urgency:'Standard', bishop_interview_date:'2026-08-03',
+      bishop_submission_date:'2026-08-09', stake_interview_at:'2026-08-24',
+      anticipated_sustaining_date:'2026-08-30', preferred_ordination_date:'',
+      votes:'3 of 15', allSustained:false, added_to_stake_business:false,
+      sustained:'', ordained_at:'', ordainer:'', ordainer_birthdate:'', ordainer_office:'',
+      ordainer_mrn:'', stake_rep:'', stake_rep_calling:'', recorded_on_lcr:false,
       certificate_printed:false, certificate_signed:false, certificate_delivered:false,
       ratified:false },
   ];
@@ -2459,7 +2462,8 @@ function applyFilter() {
   grid.setFilter(row => {
     if (st && row.status !== st) return false;
     if (!q) return true;
-    return Object.values(row).some(v => v != null && String(v).toLowerCase().includes(q));
+    // Dates are stored yyyy-mm-dd but shown m/d/yyyy: match either form (review Tier 5).
+    return Object.values(row).some(v => v != null && (String(v).toLowerCase().includes(q) || showDate(v).toLowerCase().includes(q)));
   });
 }
 

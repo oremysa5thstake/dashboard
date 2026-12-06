@@ -974,8 +974,20 @@
           isLoadingSubmitOptions = true;
           var btn = document.querySelector('#page2 .button-row button:last-child');
           if (btn) { btn.disabled = true; btn.textContent = 'Loading...'; }
+          if (!isLoadingCallingsChart) loadCallingsChartIfNeeded();   // a failed load is retried here
+          // Never spin forever: after 20s without the list, say so (review Tier 5). Choosing the
+          // calling again retries.
+          var waited = 0;
           var iv = setInterval(function() {
-            if (!isLoadingCallingsChart && callingsChartData) { clearInterval(iv); processSubmitterCapabilities(); }
+            waited += 100;
+            if (!isLoadingCallingsChart && callingsChartData) { clearInterval(iv); processSubmitterCapabilities(); return; }
+            if (waited >= 20000 || (!isLoadingCallingsChart && !callingsChartData && waited >= 1000)) {
+              clearInterval(iv);
+              isLoadingSubmitOptions = false;
+              if (btn) btn.textContent = 'Continue';
+              document.getElementById('submitterCallingHelp').textContent =
+                'The list of callings could not be loaded. Check your connection, then choose your calling again to retry.';
+            }
           }, 100);
         } else { processSubmitterCapabilities(); }
       } else { submitOptions = null; }
@@ -1806,12 +1818,18 @@
     // The target-Sunday list comes from the backend so the form cannot offer a Sunday the
     // pipeline would refuse. Blocked ones are shown disabled with the reason — "why can't I pick
     // the 4th?" is the obvious question and General Conference is the answer.
-    var _targetSundaysLoaded = false;
+    // Keyed by kind + ward: going back and changing the ward (or to a calling sustained by the
+    // stake) must re-ask, not keep the first ward's list (review Tier 5).
+    var _targetSundaysKey = '';
     function loadTargetSundays() {
-      if (_targetSundaysLoaded) return;
       var sel = document.getElementById('targetSustainingDate');
       if (!sel) return;
       var kind = (callingRequirements && /stake/i.test(callingRequirements.sustainingBody || '')) ? 'stake' : 'ward';
+      var key = kind + '|' + (formData.ward || '');
+      if (_targetSundaysKey === key) return;
+      _targetSundaysKey = key;
+      while (sel.options.length > 1) sel.remove(1);     // keep "No preference"
+      sel.value = '';
       // Phase 2: the calendar comes from Postgres (sb_open_sundays_public, 0104); Apps Script if not.
       fetch(DUP_PG_URL + '/rest/v1/rpc/sb_open_sundays_public', {
         method: 'POST', headers: { apikey: DUP_PG_KEY, 'Content-Type': 'application/json' },
@@ -1819,8 +1837,8 @@
       }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .catch(function () { return apiCall('sbOpenSundays', { kind: kind, ward: formData.ward || '', weeks: 16 }); })
         .then(function (d) {
-          if (!d || d.success === false || !d.sundays) return;
-          _targetSundaysLoaded = true;
+          if (!d || d.success === false || !d.sundays) { if (_targetSundaysKey === key) _targetSundaysKey = ''; return; }
+          if (_targetSundaysKey !== key) return;          // the ward changed while this was loading
           d.sundays.forEach(function (x) {
             var o = document.createElement('option');
             o.value = x.available ? x.ymd : '';
@@ -1832,6 +1850,7 @@
         .catch(function (e) {
           // A missing list must never block a submission: the field stays on "No preference".
           console.log('target Sundays unavailable: ' + e);
+          if (_targetSundaysKey === key) _targetSundaysKey = '';   // let the next visit try again
         });
     }
 
