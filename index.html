@@ -1761,6 +1761,28 @@
     function _hcSbOpen() { try { return localStorage.getItem('hcSbCollapsed') !== '1'; } catch (e) { return true; } }
     function toggleHcSb() { try { localStorage.setItem('hcSbCollapsed', _hcSbOpen() ? '1' : '0'); } catch (e) {} fillHcSbStatus(); }
 
+    // ── "Already a High Priest?" (2026-12-05) ─────────────────────────────────────────────────
+    // A calling that needs a High Priest, recorded for a brother thought not to be one, carries an
+    // ordination with it ("Sustain & Ordain", "set apart AND ordain"). This takes the ordination
+    // off again — hpAlreadyHighPriest, CoreHpCorrection.js. Clerks, secretaries, stake presidency.
+    function hpAlreadyBtn(ts, member, calling) {
+      if (!userData || !(userData.canReassign || userData.isClerk || userData.isExecSec || userData.isPresidency)) return '';
+      const q = v => escapeHtml(String(v || '')).replace(/"/g, '&quot;');
+      return ` <button class="btn btn-secondary btn-sm" style="margin-left:6px" onclick="event.stopPropagation();hpAlready('${q(ts)}','${q(member)}','${q(calling)}',this)">Already a High Priest?</button>`;
+    }
+    async function hpAlready(ts, member, calling, btn) {
+      const who = member || 'this brother';
+      if (!confirm('Is ' + who + ' already a High Priest?\n\nOK — record him as a High Priest and take the ordination off this calling: the agenda will read "Sustain", and he will only be set apart. No message is sent.')) return;
+      const label = btn.textContent; btn.disabled = true; btn.textContent = '…';
+      try {
+        const d = await performAction('hpAlreadyHighPriest', ts ? { ts: ts } : { member: member, calling: calling });
+        if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
+        if (!DEMO_MODE) showToast(d.already ? 'Already corrected' : ((d.member || who) + ' is recorded as a High Priest — the ordination has been removed.'), 'success');
+        btn.remove();
+        loadSbSummaryAll(); scheduleSilentRefresh();
+      } catch (e) { showToast('Not changed: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = label; }
+    }
+
     // ── Stake Business — all wards (clerks and secretaries, 2026-11-01) ───────────────────────
     // Every ward's high-councilor panel in one section (sb_summary_all, 0164: the same computation
     // as hc_sb_status, run per ward). One <details> per ward so eight wards stay scannable.
@@ -1782,7 +1804,7 @@
       const icon = k => k === 'release' ? '👋' : k === 'ordination' ? '🙏' : '📋';
       const blocks = d.wards.map(w => {
         if (!w.show) return `<details class="sb-all-ward"><summary><strong>${esc(w.ward)}</strong> <span style="color:#666">— ${esc(w.reason || '')}</span></summary></details>`;
-        const agenda = (w.agenda || []).map(a => `<li>${a.action === 'Release' ? '👋 Release' : '✋ ' + esc(a.action)} — <strong>${esc(a.member)}</strong>, ${esc(a.calling)}${a.where === 'Stake' ? ' <span style="color:#666">(stake-wide)</span>' : ''}</li>`).join('');
+        const agenda = (w.agenda || []).map(a => `<li>${a.action === 'Release' ? '👋 Release' : '✋ ' + esc(a.action)} — <strong>${esc(a.member)}</strong>, ${esc(a.calling)}${a.where === 'Stake' ? ' <span style="color:#666">(stake-wide)</span>' : ''}${a.action === 'Sustain & Ordain' ? hpAlreadyBtn('', a.member, a.calling) : ''}</li>`).join('');
         const pipe = (w.pipeline || []).map(p => `<li>${icon(p.kind)} <strong>${esc(p.member)}</strong> — ${esc(p.calling)}<div style="color:#555;font-size:12px;margin-left:22px;">${esc(p.waiting)}</div></li>`).join('');
         const nA = (w.agenda || []).length, nP = (w.pipeline || []).length;
         const conducting = w.conducting && !/^(n\/a|)$/i.test(w.conducting) ? w.conducting : 'not set yet';
@@ -3330,7 +3352,7 @@
         const actionId = item.actionId + (item.sourceRow ? '_SOURCEROW_' + item.sourceRow : '');
         // A combined task also ordains him; PO:/POOffice: are internal markers, not for display.
         const ordainNote = /\bOrdination:/.test(String(item.notes || ''))
-          ? `<div class="item-meta" style="color:#0F766E;font-weight:600;">🙏 ${escapeHtmlDisplay((String(item.notes).match(/Ordination:\s*(.+)/) || [])[1] || 'Also to be ordained at the same time.')}</div>`
+          ? `<div class="item-meta" style="color:#0F766E;font-weight:600;">🙏 ${escapeHtmlDisplay((String(item.notes).match(/Ordination:\s*(.+)/) || [])[1] || 'Also to be ordained at the same time.')}${hpAlreadyBtn(item.callingRefId || item.referenceId, (String(item.notes).match(/Member:\s*(.+)/) || [])[1], '')}</div>`
           : '';
         const oouNote = isOutOfUnitWard(ward)
           ? `<div class="item-meta" style="color:#856404;font-style:italic;">🏠 Out-of-Unit member — don't forget the separate record-form task for them.</div>`
@@ -3812,7 +3834,8 @@
           ? `<div class="item-meta" style="color:#888;font-style:italic;">CC'd${item.assignedToNames ? ' — assigned to ' + escapeHtmlDisplay(item.assignedToNames) : ''} — you may also assign this</div>`
           : (item.assignedToNames ? `<div class="item-meta">Assigned: ${escapeHtmlDisplay(item.assignedToNames)}</div>` : '');
         const visibleNotes = String(item.notes || '').split('\n').filter(l => !/^(AssignHC|PO|POOffice):/i.test(l.trim())).join('\n').trim();
-        const notesInfo = visibleNotes ? `<div class="item-meta" style="white-space:pre-wrap;">${escapeHtmlDisplay(visibleNotes)}</div>` : '';
+        const notesInfo = (visibleNotes ? `<div class="item-meta" style="white-space:pre-wrap;">${escapeHtmlDisplay(visibleNotes)}</div>` : '')
+          + (/^Ordination:/m.test(visibleNotes) ? `<div class="item-meta">${hpAlreadyBtn(item.callingRefId || item.referenceId, (visibleNotes.match(/Member:\s*(.+)/) || [])[1], '')}</div>` : '');
 
         html += `<div class="item">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText) || 'N/A'}</div></div>
@@ -5789,7 +5812,8 @@
       sbSummaryAll: {
         title: 'Stake Business — All Wards',
         body: '<p>Every ward\'s coming Sunday in one place — the same panel each ward\'s high councilor sees at the top of his dashboard. For each ward: which Sunday, who conducts and why, what is confirmed on the agenda (the ward\'s items and stake-wide ones), and every calling, release and ordination for that ward still on its way, with what it is waiting on.</p>' +
-          '<p>Wards with something on the agenda open automatically; tap a ward to open or close it. It refreshes with the dashboard.</p>'
+          '<p>Wards with something on the agenda open automatically; tap a ward to open or close it. It refreshes with the dashboard.</p>' +
+          '<p><b>Already a High Priest?</b> appears beside a "Sustain &amp; Ordain" line. Use it when a brother was recorded as needing to be ordained a High Priest and it turns out he already is one: he is recorded as a High Priest, the line becomes "Sustain", and the ordination is taken off his setting apart. No message is sent. The same button is on a "set apart AND ordain" task.</p>'
       },
       stakeLinks: {
         title: 'Stake Links',
@@ -10905,6 +10929,9 @@
           showToast(who + ' conducts in the ' + DEMO_WARD + '. His name goes on the document, and on Sunday morning he gets the sustaining report task.', 'success');
           break;
         }
+        case 'hpAlreadyHighPriest':
+          showToast('Recorded as a High Priest — in the real dashboard the agenda line becomes "Sustain" and the ordination is removed.', 'success');
+          break;
         case 'sbSpConductPostpone':
         case 'sbSpConductDismiss':
           s.spConductDone = true;
