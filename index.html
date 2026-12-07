@@ -26,6 +26,8 @@
     [role=button]:focus-visible{outline:2px solid #1b3a5c;outline-offset:2px;border-radius:4px}
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f3f1;color:#1d2125;line-height:1.5}
     button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #1b3a5c;outline-offset:2px}
+    /* On the navy bands a navy outline cannot be seen: white there (2026-12-06, owner tested). */
+    header :focus-visible,.user-overlay-header :focus-visible{outline:2px solid #fff !important;outline-offset:2px}
     .container{max-width:900px;margin:0 auto;padding:16px}
     /* Page header: a solid navy band, so it reads as the top of the page rather than another card. */
     header{background:#1b3a5c;color:#fff;padding:22px 24px;margin-bottom:16px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px 16px}
@@ -55,8 +57,10 @@
     .section-count{color:#586069;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
     .chevron{transition:transform .2s ease-out;color:#868e96;font-size:11px}
     .section-header.expanded .chevron{transform:rotate(180deg)}
-    .section-content{max-height:0;overflow:hidden;transition:max-height .3s ease-out}
-    .section-content.expanded{max-height:100000px}
+    /* Hidden, not just zero height, while collapsed — otherwise Tab walks through what cannot be
+       seen. Visibility switches after the closing slide and at once on opening. */
+    .section-content{max-height:0;overflow:hidden;visibility:hidden;transition:max-height .3s ease-out,visibility 0s linear .3s}
+    .section-content.expanded{max-height:100000px;visibility:visible;transition:max-height .3s ease-out,visibility 0s}
     .section-inner{padding:16px 20px}
     .bulk-actions{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
     .item{padding:14px 16px;border:1px solid #e2e4e7;border-radius:10px;margin-bottom:8px;background:#fff}
@@ -11530,6 +11534,36 @@
         m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
         const t = m.querySelector('.modal-title'); if (t) { if (!t.id) t.id = 'mt_' + Math.random().toString(36).slice(2, 8); m.setAttribute('aria-labelledby', t.id); }
       });
+      // An open pop-up takes the keyboard: everything else on the page is made inert (Tab cannot
+      // reach it), focus moves into the pop-up, and goes back where it was when it closes. Without
+      // this, Tab moved through the page hidden behind it (owner tested, 2026-12-06).
+      const OVERLAYS = '.modal-overlay, .user-overlay';
+      let inerted = [], returnTo = null, topOpen = null;
+      function isOpen(o) { return o.classList.contains('show') || o.classList.contains('open'); }
+      function syncDialogs() {
+        const open = Array.from(document.querySelectorAll(OVERLAYS)).filter(isOpen);
+        const top = open.sort((a, b) => (parseInt(getComputedStyle(a).zIndex) || 0) - (parseInt(getComputedStyle(b).zIndex) || 0)).pop() || null;
+        if (top === topOpen) return;
+        inerted.forEach(el => el.inert = false); inerted = [];
+        if (top) {
+          if (!topOpen) returnTo = document.activeElement;
+          Array.from(document.body.children).forEach(el => {
+            if (el === top || el.id === 'toast' || el.tagName === 'SCRIPT' || el.inert) return;
+            el.inert = true; inerted.push(el);
+          });
+          setTimeout(() => {
+            if (top.contains(document.activeElement)) return;
+            const first = top.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"], a[href]');
+            if (first) first.focus({ preventScroll: true });
+          }, 60);
+        } else if (returnTo && document.contains(returnTo)) {
+          try { returnTo.focus({ preventScroll: true }); } catch (e) {}
+          returnTo = null;
+        }
+        topOpen = top;
+      }
+      new MutationObserver(syncDialogs).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+      new MutationObserver(syncDialogs).observe(document.body, { childList: true });   // pop-ups built on the fly
       fix(document.body);
       let pending = false;
       new MutationObserver(() => {
