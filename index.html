@@ -6161,6 +6161,7 @@
           '<ul>' +
           '<li><b>📅 Add to Next Sunday:</b> moves that item\'s Stake Business row to next Sunday so it comes up again.</li>' +
           '<li><b>✓ Not Needed:</b> dismisses it (it was actually handled, or no longer applies).</li>' +
+          '<li><b>Reported later:</b> if someone marks it on last Sunday\'s sustaining report after all, it settles itself; the task closes when nothing is left.</li>' +
           '</ul>'
       },
       sustainingReports: {
@@ -8737,14 +8738,17 @@
         const pending = list.filter(it => !it.r);
         html += `<div class="item" id="item-${item.actionId}">
           <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'Unconfirmed sustainings/releasings')}</div></div>
-          <div class="item-meta">Not confirmed on ${escapeHtmlDisplay(item.unconfirmedDate || 'last Sunday')}. For each, add it to next Sunday's Stake Business or mark it not needed.</div>
+          <div class="item-meta">Not confirmed on ${escapeHtmlDisplay(item.unconfirmedDate || 'last Sunday')}. For each, add it to next Sunday's Stake Business or mark it not needed. One reported on that Sunday's sustaining report afterwards settles itself.</div>
           <div class="item-meta">Remaining: ${pending.length} of ${list.length}</div>`;
         list.forEach((it, idx) => {
           const isRelease = String(it.a || '').toLowerCase().indexOf('release') !== -1;
           const stakeBadge = String(it.where || '').toLowerCase() === 'stake' ? ' <span class="badge badge-info">Stake</span>' : '';
           const releaseBadge = isRelease ? ' <span class="badge badge-warning" style="color:#333;">Release</span>' : '';
           const label = it.r === 'reschedule' ? '<span style="color:#1e7b34;font-weight:600;">📅 Added to next Sunday</span>'
-                      : (it.r === 'dismiss' ? '<span style="color:#888;font-weight:600;">✓ Not needed</span>' : '');
+                      : it.r === 'dismiss' ? '<span style="color:#888;font-weight:600;">✓ Not needed</span>'
+                      : it.r === 'reported' ? '<span style="color:#1e7b34;font-weight:600;">✓ Reported ' + (isRelease ? 'released' : 'sustained') + (it.by ? ' by ' + escapeHtmlDisplay(it.by) : '') + '</span>'
+                      : it.r === 'not-sustained' ? '<span style="color:#888;font-weight:600;">Reported not ' + (isRelease ? 'released' : 'sustained') + (it.by ? ' by ' + escapeHtmlDisplay(it.by) : '') + '</span>'
+                      : '';
           html += `<div style="border-top:1px solid #eee;padding:8px 0;">
             <div><strong>${escapeHtmlDisplay(it.m || '')}</strong> — ${escapeHtmlDisplay(it.c || '')} (${escapeHtmlDisplay(it.w || '')})${releaseBadge}${stakeBadge}</div>
             ${it.r ? `<div style="margin-top:4px;">${label}</div>` : `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
