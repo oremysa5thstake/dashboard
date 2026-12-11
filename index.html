@@ -5991,7 +5991,8 @@
         title: 'Setting Aparts',
         body: '<p>Members who have accepted callings, have been sustained in corresponding sacrament meetings, and now need to be set apart according to the chart in General Handbook 30.8.</p>' +
           '<ul>' +
-          '<li><b>✓ Set Apart:</b> Marks the member as set apart in their calling.</li>' +
+          '<li><b>✓ Set Apart:</b> Marks the member as set apart in their calling. If you also have the <b>Update Stake Callings</b> task for that calling (stake clerks do), its form opens straight afterwards so you can enter their email and details then. Close it to leave the task for later.</li>' +
+          '<li><b>📇 Update Stake Callings:</b> fills in (or, for a release, clears) their row on the Stake Callings sheet.</li>' +
           '</ul>'
       },
       clerkReviews: {
@@ -6637,7 +6638,7 @@
           ['Order Sadie\'s name tag', 'Name Tags to Order.', s.nameTagOrdered],
           ['Follow up on unconfirmed sustainings', 'Appears after Sunday if any sustaining hasn\'t been reported.', sustained()],
           ['Send Porter\'s out-of-unit record to a ward clerk', 'Setting Aparts — Send to Ward Clerk: pick the clerk, then Send Email or Text.', s.oouSent],
-          ['Update the Stake Callings roster', 'The roster task appears once a stake calling is sustained.', s.rosterDone],
+          ['Mark Tanner set apart, then update the Stake Callings roster', 'Once he is sustained: ✓ Set Apart on his card (CC\'d Items) opens the roster form straight away — or use Update Stake Callings in Setting Aparts.', s.rosterDone],
           ['Close out Dallin\'s certificate', 'Record in LCR → print → sign → deliver.', s.certDelivered]
         ],
         sec: [
@@ -9815,7 +9816,7 @@
         sbConfirmed: false,
         sus: {},                                  // sustaining-report marks, keyed by numeric item id
         // Stage 5 — setting apart
-        saPorter: false, saSadie: false, oouDone: false,
+        saPorter: false, saSadie: false, saTanner: false, oouDone: false,
         // Stage 6 — ordination + certificate chain
         ordInterview: '',                         // secretary schedules the interview
         ordDate: '', ordSustainReported: false, ordReported: false,
@@ -10374,6 +10375,14 @@
         assignedToNames: DEMO_SP[0] + ' + assigned HC', callingMember: DEMO_CAST.sadie, callingWard: '24th Ward'
       });
 
+      // Tanner's setting apart (with his High Priest ordination) is the president's. The clerks mark it
+      // from this CC'd card, and since they also hold his roster task, the Stake Callings form opens next.
+      if (s.sus[4] === true && !s.saTanner && !mine('sp', 'hc')) add({
+        actionId: 'DEMO_SA_TANNER', actionType: 'setting-apart', sourceRow: 0, referenceId: 'demo-c3',
+        displayText: DEMO_CAST.tanner + ' — set apart as High Councilor AND ordain a High Priest (32nd Ward)',
+        assignedToNames: DEMO_SP[0], callingMember: DEMO_CAST.tanner, callingWard: '32nd Ward'
+      });
+
       // 2a · The high council calling, extended by the counselor
       if (demoItemApproved('c3') && !s.tannerAccepted && !mine('spc2')) add({
         actionId: 'DEMO_EXT_TANNER', actionType: 'extend-calling', type: 'extend-calling', callingRefId: 'demo-c3', scheduledStakeBusiness: (demoState.sched || {}).c3 || '',
@@ -10671,6 +10680,12 @@
         callingMember: DEMO_CAST.emmett, callingWard: DEMO_WARD,
         displayText: DEMO_CAST.emmett + ' — set apart as Stake Institute Representative (' + DEMO_WARD + ')  ·  Assigned to: ' + DEMO_SP[0]
       });
+      if (isPresident && demoPre(s.sus[4] === true, 'hc') && !s.saTanner) data.settingAparts.push({
+        actionId: 'DEMO_SA_TANNER', actionType: 'setting-apart', sourceRow: 0, referenceId: 'demo-c3',
+        callingMember: DEMO_CAST.tanner, callingWard: '32nd Ward',
+        notes: 'Member: ' + DEMO_CAST.tanner + '\nCalling: High Councilor\nWard: 32nd Ward\nOrdination: also ordain him a High Priest at the same time.',
+        displayText: DEMO_CAST.tanner + ' — set apart as High Councilor AND ordain a High Priest (32nd Ward)' + '  ·  Assigned to: ' + DEMO_SP[0]
+      });
       if (demoPre(s.sus[3] === true, 'hc') && !s.saSadie) data.settingAparts.push({
         actionId: 'DEMO_SA_SADIE', sourceRow: 0,
         callingMember: DEMO_CAST.sadie, callingWard: '24th Ward',
@@ -10740,7 +10755,7 @@
 
       // ── Stake Callings roster: Tanner is a new High Councilor (same moment as his setting apart) ──
       if (s.sus[4] === true && !s.rosterDone) data.settingAparts.push({
-        actionId: 'DEMO_ROSTER_TANNER', actionType: 'roster-update',
+        actionId: 'DEMO_ROSTER_TANNER', actionType: 'roster-update', referenceId: 'demo-c3',
         displayText: 'Stake Callings: add ' + DEMO_CAST.tanner + ' as High Councilor',
         notes: 'Member: ' + DEMO_CAST.tanner + '\nCalling: High Councilor\nWard: 32nd Ward\nRoster: add'
              + (s.rosterSaved ? '\nStatus: saved — Slack ID still needed' : '')
@@ -10947,6 +10962,7 @@
           if (id.indexOf('DEMO_SA_PORTER') === 0) s.saPorter = true;
           if (id.indexOf('DEMO_SA_SADIE') === 0) s.saSadie = true;
           if (id.indexOf('DEMO_SA_EMMETT') === 0) s.saEmmett = true;
+          if (id.indexOf('DEMO_SA_TANNER') === 0) s.saTanner = true;
           break;
         case 'getRosterTaskInfo': {
           const leavingAt = 7;   // the demo's outgoing high councilor
@@ -11399,6 +11415,9 @@
         { phase: 4, title: 'Stake Business / Sustaining', steps: [
           stp('Sustained (and to be ordained a High Priest)', s.sus[4] === true,
               { req: true, ph: 4, col: 40, date: sunday, assignee: hcName })
+        ]},
+        { phase: 5, title: 'Setting Apart', steps: [
+          stp('Set Apart (and ordained a High Priest)', s.saTanner, { req: true, ph: 5, col: 43, date: today, assignee: DEMO_SP[0] })
         ]}
       ]);
 
@@ -11465,7 +11484,8 @@
                        extendAssignId: 'DEMO_ASSIGN_SADIE', extendAllowHC: false,
                        extend: on(!!s.assignedTo && !s.sadieAccepted, s.assignedTo, s.assignedAppt),
                        setApart: on(s.sus[3] === true && !s.saSadie, DEMO_SP[0] + ' + assigned HC') }),
-        tanner: prog({ extend: on(demoItemApproved('c3') && !s.tannerAccepted, DEMO_SP[1]) }),
+        tanner: prog({ extend: on(demoItemApproved('c3') && !s.tannerAccepted, DEMO_SP[1]),
+                       setApart: on(s.sus[4] === true && !s.saTanner, DEMO_SP[0]) }),
         emmett: prog({ extend: on(demoItemApproved('c4') && !s.emmettAccepted, DEMO_SP[0], s.emmettAppt),
                        setApart: on(s.sus[5] === true && !s.saEmmett, DEMO_SP[0]) }),
         desmond: prog({ release: on(demoItemApproved('r1') && !s.desmondExtended, DEMO_SP[0]) })
