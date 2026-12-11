@@ -3276,7 +3276,21 @@
       </div>`;
     }
 
+    // After "Set Apart": if this user also holds the Stake Callings roster "add" task for the same
+    // calling (stake clerks do), open its form straight away so the email gets entered now.
+    function _setApartRefs(ids) {
+      return ids.map(id => { const it = _findDashItem(id); return it && it.actionType === 'setting-apart' ? String(it.referenceId || '') : ''; }).filter(Boolean);
+    }
+    function openRosterAfterSetApart(refs) {
+      if (!refs || !refs.length || !currentData) return;
+      const pool = [].concat(currentData.settingAparts || [], currentData.ccItems || []);
+      const r = pool.find(it => it.actionType === 'roster-update' && refs.includes(String(it.referenceId || ''))
+        && !/^Roster:\s*remove/m.test(String(it.notes || '')));
+      if (r) setTimeout(() => openRosterModal(r.actionId), 400);
+    }
+
     async function setApartGroup(ids, btn) {
+      const rosterRefs = _setApartRefs(ids.split(','));
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       const itemEl = btn ? btn.closest('.item') : null;
       setSyncing(true);
@@ -3285,6 +3299,7 @@
         if (itemEl) itemEl.remove();
         showToast('Recorded as set apart', 'success');
         scheduleSilentRefresh();
+        openRosterAfterSetApart(rosterRefs);
       } catch (e) {
         showToast('Error: ' + e.message, 'error');
         if (btn) { btn.disabled = false; btn.textContent = '✓ Set Apart'; }
@@ -6813,6 +6828,7 @@
       // Disable the clicked button IMMEDIATELY (synchronously) so a fast second
       // tap can't fire — pointer-events: none on a parent doesn't reliably
       // block a touch that was already in flight on iOS Safari.
+      const rosterRefs = action === 'setApart' ? _setApartRefs([actionId]) : null;
       const origText = btn ? btn.textContent : '';
       if (btn) {
         btn.disabled = true;
@@ -6844,6 +6860,7 @@
         }
         showToast('Done', 'success');
         scheduleSilentRefresh(); // Sync sheet changes to UI in background
+        if (rosterRefs) openRosterAfterSetApart(rosterRefs);
       } catch (error) {
         showToast('Error: ' + error.message, 'error');
         // Restore the item if the API call failed
