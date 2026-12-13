@@ -1817,12 +1817,12 @@
       } catch (e) { showToast('Not changed: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = label; }
     }
 
-    // ── Stake Business — all wards (clerks and secretaries, 2026-11-01) ───────────────────────
+    // ── Stake Business — all wards (clerks, secretaries; the stake presidency since 0206) ─────
     // Every ward's high-councilor panel in one section (sb_summary_all, 0164: the same computation
     // as hc_sb_status, run per ward). One <details> per ward so eight wards stay scannable.
     let _sbAll = null;
     async function loadSbSummaryAll() {
-      if (!(userData && (userData.isClerk || userData.isExecSec)) || p2ViewingTarget()) { _sbAll = null; fillSbSummaryAll(); return; }
+      if (!(userData && (userData.isClerk || userData.isExecSec || userData.isPresidency)) || p2ViewingTarget()) { _sbAll = null; fillSbSummaryAll(); return; }
       if (DEMO_MODE) { _sbAll = demoSbSummaryAll(); fillSbSummaryAll(); return; }
       const d = await writeToPostgres('sb_summary_all', {});
       if (d && d.success) { _sbAll = d; fillSbSummaryAll(); }
@@ -1863,7 +1863,7 @@
 
     function demoHcSbStatus() { return DEMO_ROLE === 'hc' ? _demoWardPanel() : null; }
     function demoSbSummaryAll() {
-      if (DEMO_ROLE !== 'clerk' && DEMO_ROLE !== 'sec') return null;
+      if (DEMO_ROLE === 'hc') return null;   // clerks, secretaries and the stake presidency see it
       const w = _demoWardPanel();
       w.hc = 'Bro. Demoson'; w.reason = String(w.reason || '').replace('You are conducting.', 'Bro. Demoson is conducting.').replace('your ward', 'the ' + DEMO_WARD);
       return { success: true, wards: [w] };
@@ -2565,7 +2565,7 @@
         html += renderOrdinationsSection(data.ordinations);
       }
 
-      // Every ward's stake business panel (clerks / secretaries), filled by loadSbSummaryAll — just
+      // Every ward's stake business panel (clerks / secretaries / presidency), filled by loadSbSummaryAll — just
       // above Approval / Sustaining Status since 2026-11-23 (stake clerk's request; it was at the top).
       html += '<div id="sbSummaryAll"></div>';
 
@@ -5945,7 +5945,7 @@
     const SECTION_HELP = {
       sbSummaryAll: {
         title: 'Stake Business — All Wards',
-        body: '<p>Every ward\'s coming Sunday in one place — the same panel each ward\'s high councilor sees at the top of his dashboard. For each ward: which Sunday, who conducts and why, what is confirmed on the agenda (the ward\'s items and stake-wide ones), and every calling, release and ordination for that ward still on its way, with what it is waiting on.</p>' +
+        body: '<p>Every ward\'s coming Sunday in one place — the same panel each ward\'s high councilor sees at the top of his dashboard. The stake clerks, secretaries and stake presidency see it. For each ward: which Sunday, who conducts and why, what is confirmed on the agenda (the ward\'s items and stake-wide ones), and every calling, release and ordination for that ward still on its way, with what it is waiting on.</p>' +
           '<p>Wards with something on the agenda open automatically; tap a ward to open or close it. It refreshes with the dashboard.</p>' +
           '<p><b>Already a High Priest?</b> appears beside a "Sustain &amp; Ordain" line. Use it when a brother was recorded as needing to be ordained a High Priest and it turns out he already is one: he is recorded as a High Priest, the line becomes "Sustain", and the ordination is taken off his setting apart. No message is sent. The same button is on a "set apart AND ordain" task.</p>'
       },
@@ -6318,6 +6318,7 @@
           ['📞', 'Extend', 'the callings and releases assigned to you (the secretary books the appointment).'],
           ['🙌', 'Set apart', 'the people you extended to, once they are sustained.'],
           ['📎', 'Keep an eye on everything', 'through CC\'d items and the Approval / Sustaining Status.'],
+          ['🗓️', 'Stake business — all wards', '— every ward\'s coming Sunday in one place: who conducts, what\'s on the agenda, what is still on its way.'],
           ['📋', 'Sheet Views', 'to change the stake\'s <b>Settings</b> or work the Stake Business agenda; the other tables are there to look at.']
         ]
       },
@@ -6330,6 +6331,7 @@
           ['📞', 'Extend', 'the callings and releases assigned to you — e.g. a new high councilor.'],
           ['🙌', 'Set apart', 'the people you extended to, once they are sustained.'],
           ['📎', 'Follow along', 'with CC\'d items you are copied on; acknowledge them when you have seen them.'],
+          ['🗓️', 'Stake business — all wards', '— every ward\'s coming Sunday in one place: who conducts, what\'s on the agenda, what is still on its way.'],
           ['📋', 'Sheet Views', 'to change the stake\'s <b>Settings</b> or work the Stake Business agenda; the other tables are there to look at.']
         ]
       },
