@@ -929,16 +929,34 @@
       const bits = [];
       if (h.waiting && h.oldestWaitSeconds >= 300) bits.push(h.waiting + ' change' + (h.waiting === 1 ? ' has' : 's have') + ' been waiting ' + Math.round(h.oldestWaitSeconds / 60) + ' min to reach the Google Sheet');
       if (h.failing) bits.push(h.failing + ' change' + (h.failing === 1 ? '' : 's') + ' failed to apply and will be retried');
+      // Changes that failed five times are no longer retried (review item 34, 0205): name each and
+      // let an admin try it again or dismiss it, or the banner could never clear.
+      const stuck = Array.isArray(h.stuckList) ? h.stuckList : [];
       if (h.lastFullSyncSeconds >= 9000) bits.push('the hourly sync has not run for ' + Math.round(h.lastFullSyncSeconds / 3600) + ' hours');
       // The nightly database backup (0171): only worth a banner once two nights have been missed.
       const backupLate = h.lastBackupSeconds >= 50 * 3600;
       if (backupLate) bits.push('the nightly database backup has not run for ' + Math.round(h.lastBackupSeconds / 86400) + ' days');
-      const onlyBackup = backupLate && bits.length === 1;
+      const onlyBackup = backupLate && bits.length === 1 && !stuck.length;
       box.innerHTML = (onlyBackup ? '⚠️ <strong>Backup overdue:</strong> ' : '⚠️ <strong>Background saving is behind:</strong> ')
         + escapeHtmlDisplay(bits.join('; ') || 'something is not keeping up')
         + (onlyBackup ? '. Nothing is lost and the dashboard is working normally; the backup rides on the hourly sync, so check the script’s executions.'
                       : '. Your taps are kept and will be applied; if this lasts, check Apps Script (Admin Tools → Sync, or the script’s executions).');
+      if (!bits.length && stuck.length) box.innerHTML = '⚠️ <strong>A change could not be saved:</strong>';
+      if (stuck.length) {
+        box.innerHTML += '<div style="margin-top:6px">' + (stuck.length === 1 ? 'This change' : 'These changes')
+          + ' failed five times and will not be tried again on ' + (stuck.length === 1 ? 'its' : 'their') + ' own:</div>'
+          + stuck.map(x => '<div style="margin-top:4px">• ' + escapeHtmlDisplay(x.what + ' — ' + x.who + ', ' + x.at)
+              + (x.error ? ' <span style="opacity:.75">(' + escapeHtmlDisplay(x.error) + ')</span>' : '')
+              + ' <button type="button" style="margin-left:4px;padding:2px 8px;font-size:12px;border:1px solid #c9a227;border-radius:4px;background:#fff;color:#664d03;cursor:pointer" onclick="resolveStuckChange(' + Number(x.id) + ',\'retry\')">Try again</button>'
+              + ' <button type="button" style="margin-left:4px;padding:2px 8px;font-size:12px;border:1px solid #c9a227;border-radius:4px;background:#fff;color:#664d03;cursor:pointer" onclick="resolveStuckChange(' + Number(x.id) + ',\'dismiss\')">Dismiss</button></div>').join('');
+      }
       box.style.display = 'block';
+    }
+    async function resolveStuckChange(id, how) {
+      if (how === 'dismiss' && !confirm('Dismiss this change? It will not be applied. Make it again by hand if it is still needed.')) return;
+      const r = await writeToPostgres('outbox_resolve', { p_id: id, p_how: how });
+      showToast(r && r.done ? (how === 'retry' ? 'Trying it again' : 'Dismissed') : 'Could not change it — it may already be handled', r && r.done ? 'success' : 'error');
+      checkSystemHealth();
     }
     setInterval(checkSystemHealth, 5 * 60000);
     setTimeout(checkSystemHealth, 8000);
