@@ -433,6 +433,9 @@ const RX = {
   secondary:  /Executive|Clerk|Bishopric/i,
   nameTag:    /Stake Executive|Stake Clerk|Stake Assistant|Bishopric|High Councilor|Relief/i,
   key:        /President|Bishop|High Councilor|Clerk|Executive/i,
+  // Google Drive: the callings whose Callings Chart row has "Google Drive Access" = Yes (2026-12-13).
+  // A pattern, like the two above — if the chart column changes, change this too (SQL reads the chart).
+  drive:      /Stake Clerk|Stake Assistant Clerk|Stake Executive|Stake Assistant Executive|High Councilor|Stake Relief Society (President|First Counselor|Second Counselor|Secretary)/i,
 };
 
 /** Is this checkbox not applicable to this row's calling? Returns true to grey it. */
@@ -473,6 +476,7 @@ function notApplicable(field, row) {
     case 'added_to_stake_business': return notSustained(row);
     case 'name_tag':             return !RX.nameTag.test(calling);
     case 'key_done':             return !RX.key.test(calling);
+    case 'drive_updated':        return !RX.drive.test(calling);
     case 'accepted':             return released;
     case 'set_apart':            return released;
 
