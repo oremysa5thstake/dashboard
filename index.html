@@ -1427,7 +1427,7 @@
       // ordinations
       'submitOrdinationReport', 'transferOrdinationNotification', 'submitOutOfUnitRecord', 'dismissOouRecord',
       'saveOrdinationDate', 'markOrdinationLcrRecorded', 'markCertificatePrinted',
-      'markCertificateSigned', 'markCertificateDelivered', 'recordSettingApartDone', 'markSettingApartLcrRecorded',
+      'markCertificateSigned', 'markCertificateDelivered', 'recordSettingApartDone', 'markSettingApartLcrRecorded', 'markRecordTaskDone',
       // task management
       'markNameTagOrdered', 'setCallingPriority', 'setOrdinationStatus', 'planSettingApart', 'setMemberStatusField', 'saveSetting',
       'addAwayPeriod', 'removeAwayPeriod', 'reassign', 'createTask',
@@ -2565,6 +2565,11 @@
         html += renderOrdinationsSection(data.ordinations);
       }
 
+      // Name tags (secretaries) — moved up here 2026-12-14 (leader: they were rarely ordered down the page).
+      if (data.nameTagsToOrder && data.nameTagsToOrder.length > 0) {
+        html += renderNameTagsSection(data.nameTagsToOrder);
+      }
+
       // Every ward's stake business panel (clerks / secretaries / presidency), filled by loadSbSummaryAll — just
       // above Approval / Sustaining Status since 2026-11-23 (stake clerk's request; it was at the top).
       html += '<div id="sbSummaryAll"></div>';
@@ -2632,10 +2637,6 @@
 
       if (data.ordinationCertificates && data.ordinationCertificates.length > 0) {
         html += renderOrdinationCertificatesSection(data.ordinationCertificates);
-      }
-
-      if (data.nameTagsToOrder && data.nameTagsToOrder.length > 0) {
-        html += renderNameTagsSection(data.nameTagsToOrder);
       }
 
       // Mentions appear just before My Tasks so personal callouts surface together.
@@ -3262,11 +3263,21 @@
     function saCallingOf(item) {
       return (String(item.notes || '').match(/Calling:\s*(.+)/) || [])[1] || (String(item.displayText || '').match(/ as (.+?) \(/) || [])[1] || '';
     }
+    // The clerks' records tasks (RECORD_TASKS in ActionItems.js) — one card each, one button that ticks the sheet.
+    const RECORD_TASK_UI = {
+      'setting-apart-lcr': { icon: '📋', lead: 'Set apart.', ask: 'Record the setting apart on LCR, then mark it here.', label: '✓ Recorded on LCR', action: 'markSettingApartLcrRecorded' },
+      'records-key':       { icon: '🔑', lead: 'Sustained.', ask: 'Give them their building key, then mark it here.', label: '✓ Key Given', action: 'markRecordTaskDone' },
+      'records-drive':     { icon: '📁', lead: 'Sustained.', ask: 'Give them access to the stake Google Drive, then mark it here.', label: '✓ Drive Access Given', action: 'markRecordTaskDone' }
+    };
+    function recordTaskButton(actionId, type) {
+      const ru = RECORD_TASK_UI[type];
+      return `<button class="btn btn-primary" onclick="handleAction('${actionId}', '${ru.action}', this)">${ru.label}</button>`;
+    }
     // [{ single } | { group: { name, items } }] — same member (and, for assigned tasks, same assignee).
     function groupSettingAparts(items, keyExtra) {
       const by = {}, out = [];
       (items || []).forEach(it => {
-        if (it.actionType === 'oou-record' || it.actionType === 'roster-update' || it.actionType === 'oou-send' || it.actionType === 'setting-apart-lcr') { out.push({ single: it }); return; }
+        if (it.actionType === 'oou-record' || it.actionType === 'roster-update' || it.actionType === 'oou-send' || RECORD_TASK_UI[it.actionType]) { out.push({ single: it }); return; }
         const k = saMemberOf(it).trim().toLowerCase() + '|' + (keyExtra ? keyExtra(it) : '');
         if (by[k]) { const e = by[k]; if (e.single) { e.group = { name: saMemberOf(e.single).trim(), items: [e.single] }; delete e.single; } e.group.items.push(it); return; }
         const e = { single: it }; out.push(e); by[k] = e;
@@ -3377,13 +3388,14 @@
           return;
         }
 
-        // The clerks' "record the setting apart on LCR" (2026-12-13) — made by the hourly sweep once col AR is ticked.
-        if (item.actionType === 'setting-apart-lcr') {
+        // The clerks' records tasks (RECORD_TASK_UI) — made by the hourly sweep once col AO / AR is ticked.
+        if (RECORD_TASK_UI[item.actionType]) {
+          const ru = RECORD_TASK_UI[item.actionType];
           html += `<div class="item" id="item-${item.actionId}">
             <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
             ${assignedInfo}
-            <div class="item-meta" style="color:#1e3a5f;background:#e8f0fb;padding:8px;border-radius:4px;margin-top:6px;">📋 <strong>Set apart.</strong> Record the setting apart on LCR, then mark it here.</div>
-            <div class="item-actions"><button class="btn btn-primary" onclick="handleAction('${item.actionId}', 'markSettingApartLcrRecorded', this)">✓ Recorded on LCR</button></div>
+            <div class="item-meta" style="color:#1e3a5f;background:#e8f0fb;padding:8px;border-radius:4px;margin-top:6px;">${ru.icon} <strong>${ru.lead}</strong> ${ru.ask}</div>
+            <div class="item-actions">${recordTaskButton(item.actionId, item.actionType)}</div>
           </div>`;
           return;
         }
@@ -4347,9 +4359,12 @@
     }
 
     function renderNameTagsSection(items) {
-      // Default collapsed — secretaries skim, only open when they're ready to order.
+      // Sustained callings only (0209); a Mark All button when there is more than one.
       let html = '<div class="section"><div class="section-header" onclick="toggleSection(\'nameTags\')"><div class="section-title">🏷️ Name Tags to Order</div><div class="section-meta">' + helpBtn('nameTags') + '<span class="section-count">' + items.length + '</span><span class="chevron">▼</span></div></div>';
       html += '<div class="section-content" id="section-nameTags"><div class="section-inner">';
+      if (items.length > 1) {
+        html += `<div class="item-actions" style="margin-bottom:10px"><button class="btn btn-secondary" onclick="markAllNameTagsOrdered(this)">✓ Mark All ${items.length} Ordered</button></div>`;
+      }
 
       items.forEach(item => {
         html += `<div class="item" id="nametag-${escapeHtmlDisplay(item.timestamp)}">
@@ -4363,6 +4378,29 @@
 
       html += '</div></div></div>';
       return html;
+    }
+
+    // One request for the whole list (the handler takes an array). The list is read back from the cards on screen.
+    async function markAllNameTagsOrdered(btn) {
+      const cards = Array.from(document.querySelectorAll('[id^="nametag-"]'));
+      const stamps = cards.map(c => c.id.slice('nametag-'.length));
+      if (!stamps.length) return;
+      if (!confirm('Mark all ' + stamps.length + ' name tags as ordered?')) return;
+      const orig = btn.textContent;
+      btn.disabled = true; btn.textContent = '...';
+      setSyncing(true);
+      try {
+        await performAction('markNameTagOrdered', { timestamps: stamps });
+        cards.forEach(c => c.remove());
+        btn.remove();
+        showToast('Marked ' + stamps.length + ' ordered', 'success');
+        scheduleSilentRefresh();
+      } catch (e) {
+        btn.disabled = false; btn.textContent = orig;
+        showToast('Error: ' + (e.message || 'failed to mark ordered'), 'error');
+      } finally {
+        setSyncing(false);
+      }
     }
 
     async function markNameTagOrdered(timestamp, btn) {
@@ -4552,8 +4590,8 @@
           return rosterTaskButton(item);
         case 'oou-send':
           return oouSendButtons(item);
-        case 'setting-apart-lcr':
-          return `<button class="btn btn-primary" onclick="handleAction('${a}', 'markSettingApartLcrRecorded', this)">✓ Recorded on LCR</button>`;
+        case 'setting-apart-lcr': case 'records-key': case 'records-drive':
+          return recordTaskButton(a, item.actionType);
         case 'ordination-record-lcr':
           return `<button class="btn btn-primary" onclick="handleAction('${a}', 'markOrdinationLcrRecorded', this)">✓ Mark Recorded on LCR</button>`;
         case 'ordination-print-certificate':
@@ -4608,7 +4646,7 @@
       { key: 'assign',   label: '🗂️ To Schedule / Assign',             types: ['extend-assign', 'setting-apart-assign'] },
       { key: 'appt',     label: '📅 Appointments',                     types: ['appointment-scheduling'] },
       { key: 'business', label: '⛪ Stake Business',                    types: ['stake-business-confirm', 'sustaining-report'] },
-      { key: 'setapart', label: '🤲 Setting Aparts',                   types: ['setting-apart', 'oou-record', 'roster-update', 'oou-send', 'setting-apart-lcr'] },
+      { key: 'setapart', label: '🤲 Setting Aparts',                   types: ['setting-apart', 'oou-record', 'roster-update', 'oou-send', 'setting-apart-lcr', 'records-key', 'records-drive'] },
       { key: 'ord',      label: '🙏 Ordinations',                      types: ['coordinate-ordination', 'ordination-notification', 'ordination-report', 'ordination-interview', 'ordination-interview-schedule', 'ordination-record-lcr', 'ordination-print-certificate', 'ordination-sign-certificate', 'ordination-deliver-certificate'] },
       { key: 'clerk',    label: '📝 Reviews &amp; Clerk Work',          types: ['clerk-review-ctr', 'clerk-review-priesthood', 'clerk-review-comment', 'hc-nudge', 'held-release-review', 'interview-needed', 'unconfirmed-sustaining', 'assignment-review'] },
       { key: 'tasks',    label: '📋 Tasks &amp; Mentions',              types: ['task', 'task-primary', 'mention'] },
@@ -6023,8 +6061,9 @@
         body: '<p>Members who have accepted callings, have been sustained in corresponding sacrament meetings, and now need to be set apart according to the chart in General Handbook 30.8.</p>' +
           '<ul>' +
           '<li><b>✓ Set Apart:</b> Marks the member as set apart in their calling. If you also have the <b>Update Stake Callings</b> task for that calling (stake clerks do), its form opens straight afterwards so you can enter their email and details then. Close it to leave the task for later.</li>' +
-          '<li><b>📇 Update Stake Callings:</b> fills in (or, for a release, clears) their row on the Stake Callings sheet.</li>' +
+          '<li><b>📇 Update Stake Callings:</b> fills in (or, for a release, clears) their row on the Stake Callings sheet. Saving a new person also ticks "Chart Updated" on the sheet.</li>' +
           '<li><b>✓ Recorded on LCR</b> (stake clerks): within the hour of someone being marked set apart, you get a task to record the setting apart on LCR. Marking it ticks "Marked as Set Apart on LCR" on the sheet.</li>' +
+          '<li><b>✓ Key Given</b> and <b>✓ Drive Access Given</b> (stake clerks): within the hour of someone being sustained to a calling that has a building key or Google Drive access on the Callings Chart, you get a task to give it. Marking it ticks "Key" or "Google Drive" on the sheet.</li>' +
           '</ul>'
       },
       clerkReviews: {
@@ -6136,10 +6175,12 @@
       },
       nameTags: {
         title: 'Name Tags to Order',
-        body: '<p>Every accepted calling that needs a name tag and hasn\'t had one ordered yet. Visible to executive secretaries; collapsed by default.</p>' +
+        body: '<p>Every sustained calling that needs a name tag and hasn\'t had one ordered yet. Visible to executive secretaries, near the top of the dashboard.</p>' +
           '<ul>' +
           '<li>The flag comes from <b>Callings Chart col Y</b> ("Name Tag?") — anything non-empty there flags the calling.</li>' +
+          '<li>A calling appears once it is <b>sustained</b>, not when it is accepted.</li>' +
           '<li><b>✓ Mark Ordered:</b> stamps Calling Approvals col AT (Name Tag) with today\'s date and removes the row from this list.</li>' +
+          '<li><b>✓ Mark All Ordered:</b> does the same for every name on the list at once, after you confirm.</li>' +
           '</ul>'
       },
       mytasks: {
@@ -6669,8 +6710,9 @@
         ],
         clerk: [
           ['Clear the two flagged recommendations', 'Clerk Reviews — polling can\'t start until you do.', s.clerkCtrReviewed && s.clerkCommentReviewed],
-          ['Order Sadie\'s name tag', 'Name Tags to Order.', s.nameTagOrdered],
           ['Follow up on unconfirmed sustainings', 'Appears after Sunday if any sustaining hasn\'t been reported.', sustained()],
+          ['Order Sadie\'s name tag', 'Name Tags to Order — once she is sustained.', s.nameTagOrdered],
+          ['Give Sadie Google Drive access', 'Setting Aparts — once she is sustained: ✓ Drive Access Given.', s.driveSadie],
           ['Send Porter\'s out-of-unit record to a ward clerk', 'Setting Aparts — Send to Ward Clerk: pick the clerk, then Send Email or Text.', s.oouSent],
           ['Mark Tanner set apart, then update the Stake Callings roster', 'Once he is sustained: ✓ Set Apart on his card (CC\'d Items) opens the roster form straight away — or use Update Stake Callings in Setting Aparts.', s.rosterDone],
           ['Close out Dallin\'s certificate', 'Record in LCR → print → sign → deliver.', s.certDelivered]
@@ -10759,8 +10801,8 @@
         notes: 'Comment: She serves in the stake Primary through the end of the month — please time the release accordingly.'
       });
 
-      // ── Name tag, once the stake calling is approved ──
-      if (demoPre(demoItemApproved('c2')) && !s.nameTagOrdered) data.nameTagsToOrder.push({
+      // ── Name tag, once the stake calling is sustained (0209, 2026-12-14) ──
+      if (demoPre(s.sus[3] === true, 'hc') && !s.nameTagOrdered) data.nameTagsToOrder.push({
         timestamp: 'demo-sadie', memberName: DEMO_CAST.sadie,
         calling: 'Stake Relief Society Secretary', ward: '24th Ward'
       });
@@ -10799,6 +10841,12 @@
         actionId: 'DEMO_SALCR_PORTER', actionType: 'setting-apart-lcr', referenceId: 'demo-c1',
         displayText: 'Record setting apart on LCR: ' + DEMO_CAST.porter + ' — Elders Quorum Second Counselor',
         notes: 'Member: ' + DEMO_CAST.porter + '\nCalling: Elders Quorum Second Counselor\nWard: ' + DEMO_WARD
+      });
+      // Once Sadie (Stake Relief Society Secretary) is sustained, the clerks give her Google Drive access (2026-12-14).
+      if (s.sus[3] === true && !s.driveSadie) data.settingAparts.push({
+        actionId: 'DEMO_DRIVE_SADIE', actionType: 'records-drive', referenceId: 'demo-c2',
+        displayText: 'Give Google Drive access: ' + DEMO_CAST.sadie + ' — Stake Relief Society Secretary',
+        notes: 'Member: ' + DEMO_CAST.sadie + '\nCalling: Stake Relief Society Secretary\nWard: 24th Ward'
       });
       // Porter's out-of-unit record → a ward clerk. In a session it waits for the high councilor's
       // form; solo, it appears once Porter is sustained (the form is taken as filled in).
@@ -10902,7 +10950,7 @@
         saveOrdinationDate: 'Saved an ordination date', reportSustaining: 'Reported an ordination sustaining',
         submitOrdinationReport: 'Reported an ordination',
         markOrdinationLcrRecorded: 'Recorded an ordinance on LCR',
-        markSettingApartLcrRecorded: 'Recorded a setting apart on LCR',
+        markSettingApartLcrRecorded: 'Recorded a setting apart on LCR', markRecordTaskDone: 'Marked a key or Google Drive task done',
         markCertificatePrinted: 'Marked a certificate printed',
         markCertificateSigned: 'Marked a certificate signed',
         markCertificateDelivered: 'Marked a certificate delivered',
@@ -11085,6 +11133,7 @@
         case 'submitOrdinationReport': s.ordReported = true; break;
         case 'markOrdinationLcrRecorded': s.certLcr = true; break;
         case 'markSettingApartLcrRecorded': s.saLcrPorter = true; break;
+        case 'markRecordTaskDone': if (id === 'DEMO_DRIVE_SADIE') s.driveSadie = true; break;
         case 'markCertificatePrinted': s.certPrinted = true; break;
         case 'markCertificateSigned': s.certSigned = true; break;
         case 'markCertificateDelivered':
