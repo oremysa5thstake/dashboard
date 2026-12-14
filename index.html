@@ -1427,7 +1427,7 @@
       // ordinations
       'submitOrdinationReport', 'transferOrdinationNotification', 'submitOutOfUnitRecord', 'dismissOouRecord',
       'saveOrdinationDate', 'markOrdinationLcrRecorded', 'markCertificatePrinted',
-      'markCertificateSigned', 'markCertificateDelivered', 'recordSettingApartDone',
+      'markCertificateSigned', 'markCertificateDelivered', 'recordSettingApartDone', 'markSettingApartLcrRecorded',
       // task management
       'markNameTagOrdered', 'setCallingPriority', 'setOrdinationStatus', 'planSettingApart', 'setMemberStatusField', 'saveSetting',
       'addAwayPeriod', 'removeAwayPeriod', 'reassign', 'createTask',
@@ -3266,7 +3266,7 @@
     function groupSettingAparts(items, keyExtra) {
       const by = {}, out = [];
       (items || []).forEach(it => {
-        if (it.actionType === 'oou-record' || it.actionType === 'roster-update' || it.actionType === 'oou-send') { out.push({ single: it }); return; }
+        if (it.actionType === 'oou-record' || it.actionType === 'roster-update' || it.actionType === 'oou-send' || it.actionType === 'setting-apart-lcr') { out.push({ single: it }); return; }
         const k = saMemberOf(it).trim().toLowerCase() + '|' + (keyExtra ? keyExtra(it) : '');
         if (by[k]) { const e = by[k]; if (e.single) { e.group = { name: saMemberOf(e.single).trim(), items: [e.single] }; delete e.single; } e.group.items.push(it); return; }
         const e = { single: it }; out.push(e); by[k] = e;
@@ -3373,6 +3373,17 @@
               : '<strong>New on the Stake Callings sheet.</strong> Collect their details and pick their slot. You can save before they have a Slack ID — invite them to Slack with their email, then come back and add it.'}</div>
             ${rStatus ? `<div class="item-meta" style="color:#856404;font-weight:600;">⏳ ${escapeHtmlDisplay(rStatus)}</div>` : ''}
             <div class="item-actions">${rosterTaskButton(item)}</div>
+          </div>`;
+          return;
+        }
+
+        // The clerks' "record the setting apart on LCR" (2026-12-13) — made by the hourly sweep once col AR is ticked.
+        if (item.actionType === 'setting-apart-lcr') {
+          html += `<div class="item" id="item-${item.actionId}">
+            <div class="item-header"><div class="item-title">${escapeHtmlDisplay(item.displayText || 'N/A')}</div></div>
+            ${assignedInfo}
+            <div class="item-meta" style="color:#1e3a5f;background:#e8f0fb;padding:8px;border-radius:4px;margin-top:6px;">📋 <strong>Set apart.</strong> Record the setting apart on LCR, then mark it here.</div>
+            <div class="item-actions"><button class="btn btn-primary" onclick="handleAction('${item.actionId}', 'markSettingApartLcrRecorded', this)">✓ Recorded on LCR</button></div>
           </div>`;
           return;
         }
@@ -4541,6 +4552,8 @@
           return rosterTaskButton(item);
         case 'oou-send':
           return oouSendButtons(item);
+        case 'setting-apart-lcr':
+          return `<button class="btn btn-primary" onclick="handleAction('${a}', 'markSettingApartLcrRecorded', this)">✓ Recorded on LCR</button>`;
         case 'ordination-record-lcr':
           return `<button class="btn btn-primary" onclick="handleAction('${a}', 'markOrdinationLcrRecorded', this)">✓ Mark Recorded on LCR</button>`;
         case 'ordination-print-certificate':
@@ -4595,7 +4608,7 @@
       { key: 'assign',   label: '🗂️ To Schedule / Assign',             types: ['extend-assign', 'setting-apart-assign'] },
       { key: 'appt',     label: '📅 Appointments',                     types: ['appointment-scheduling'] },
       { key: 'business', label: '⛪ Stake Business',                    types: ['stake-business-confirm', 'sustaining-report'] },
-      { key: 'setapart', label: '🤲 Setting Aparts',                   types: ['setting-apart', 'oou-record', 'roster-update', 'oou-send'] },
+      { key: 'setapart', label: '🤲 Setting Aparts',                   types: ['setting-apart', 'oou-record', 'roster-update', 'oou-send', 'setting-apart-lcr'] },
       { key: 'ord',      label: '🙏 Ordinations',                      types: ['coordinate-ordination', 'ordination-notification', 'ordination-report', 'ordination-interview', 'ordination-interview-schedule', 'ordination-record-lcr', 'ordination-print-certificate', 'ordination-sign-certificate', 'ordination-deliver-certificate'] },
       { key: 'clerk',    label: '📝 Reviews &amp; Clerk Work',          types: ['clerk-review-ctr', 'clerk-review-priesthood', 'clerk-review-comment', 'hc-nudge', 'held-release-review', 'interview-needed', 'unconfirmed-sustaining', 'assignment-review'] },
       { key: 'tasks',    label: '📋 Tasks &amp; Mentions',              types: ['task', 'task-primary', 'mention'] },
@@ -6011,6 +6024,7 @@
           '<ul>' +
           '<li><b>✓ Set Apart:</b> Marks the member as set apart in their calling. If you also have the <b>Update Stake Callings</b> task for that calling (stake clerks do), its form opens straight afterwards so you can enter their email and details then. Close it to leave the task for later.</li>' +
           '<li><b>📇 Update Stake Callings:</b> fills in (or, for a release, clears) their row on the Stake Callings sheet.</li>' +
+          '<li><b>✓ Recorded on LCR</b> (stake clerks): within the hour of someone being marked set apart, you get a task to record the setting apart on LCR. Marking it ticks "Marked as Set Apart on LCR" on the sheet.</li>' +
           '</ul>'
       },
       clerkReviews: {
@@ -10780,6 +10794,12 @@
         notes: 'Member: ' + DEMO_CAST.tanner + '\nCalling: High Councilor\nWard: 32nd Ward\nRoster: add'
              + (s.rosterSaved ? '\nStatus: saved — Slack ID still needed' : '')
       });
+      // Once Porter is set apart, the clerks record it on LCR (the hourly sweep's task, 2026-12-13).
+      if (s.saPorter && !s.saLcrPorter) data.settingAparts.push({
+        actionId: 'DEMO_SALCR_PORTER', actionType: 'setting-apart-lcr', referenceId: 'demo-c1',
+        displayText: 'Record setting apart on LCR: ' + DEMO_CAST.porter + ' — Elders Quorum Second Counselor',
+        notes: 'Member: ' + DEMO_CAST.porter + '\nCalling: Elders Quorum Second Counselor\nWard: ' + DEMO_WARD
+      });
       // Porter's out-of-unit record → a ward clerk. In a session it waits for the high councilor's
       // form; solo, it appears once Porter is sustained (the form is taken as filled in).
       if ((demoSession.code ? demoPre(s.oouSubmitted, 'hc') : s.sus[1] === true) && !s.oouSent) data.settingAparts.push({
@@ -10882,6 +10902,7 @@
         saveOrdinationDate: 'Saved an ordination date', reportSustaining: 'Reported an ordination sustaining',
         submitOrdinationReport: 'Reported an ordination',
         markOrdinationLcrRecorded: 'Recorded an ordinance on LCR',
+        markSettingApartLcrRecorded: 'Recorded a setting apart on LCR',
         markCertificatePrinted: 'Marked a certificate printed',
         markCertificateSigned: 'Marked a certificate signed',
         markCertificateDelivered: 'Marked a certificate delivered',
@@ -11063,6 +11084,7 @@
           throw new Error('Transfers are not part of this demo — in real life the task would move to the HC you pick.');
         case 'submitOrdinationReport': s.ordReported = true; break;
         case 'markOrdinationLcrRecorded': s.certLcr = true; break;
+        case 'markSettingApartLcrRecorded': s.saLcrPorter = true; break;
         case 'markCertificatePrinted': s.certPrinted = true; break;
         case 'markCertificateSigned': s.certSigned = true; break;
         case 'markCertificateDelivered':
