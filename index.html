@@ -5327,10 +5327,42 @@
       try {
         const d = (await getPanel('sbBlockouts')) || await performAction('sbBlockouts', {});
         if (!d || !d.success) throw new Error((d && d.error) || 'Could not load');
-        box.innerHTML = renderBlockoutBody(d);
+        box.innerHTML = renderBlockoutBody(bkApplyPending(d));
       } catch (e) {
         box.innerHTML = '<div class="item-meta">Couldn\'t load: ' + escapeHtmlDisplay(e.message) + '</div>';
       }
+    }
+
+    // A save is queued: it reaches the sheet in seconds, but the list is read from the database copy,
+    // which follows a little later. Until the two agree (or 3 minutes pass) the list shows what was
+    // just saved, marked "saving…", and re-reads every 15 seconds — it used to re-read once after
+    // 14 seconds, usually too early, and went on showing the old entry (2026-12-17).
+    let _bkPending = {}, _bkPendingTimer = null;
+    function bkSame(a, b) {
+      const norm = m => JSON.stringify((m || []).map(x => [x.ward, (x.wards || []).slice().sort(), x.time || '', x.building || '', x.room || '']));
+      return a.kind === b.kind && norm(a.meetings) === norm(b.meetings);
+    }
+    function bkSetPending(date, row) {
+      _bkPending[date] = { row: row, until: Date.now() + 180000 };
+      _panelCache = null;
+      loadBlockouts();
+    }
+    function bkApplyPending(d) {
+      const rows = (d.blockouts || []).slice();
+      let waiting = false;
+      Object.keys(_bkPending).forEach(date => {
+        const p = _bkPending[date], i = rows.findIndex(r => r.date === date);
+        const done = p.row ? (i !== -1 && bkSame(rows[i], p.row)) : i === -1;
+        if (done || Date.now() > p.until) { delete _bkPending[date]; return; }
+        waiting = true;
+        if (!p.row) { rows.splice(i, 1); return; }
+        const shown = Object.assign({}, i !== -1 ? rows[i] : {}, p.row, { saving: true });
+        if (i !== -1) rows[i] = shown; else rows.push(shown);
+      });
+      clearTimeout(_bkPendingTimer);
+      if (waiting) _bkPendingTimer = setTimeout(() => { _panelCache = null; loadBlockouts(); }, 15000);
+      rows.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+      return Object.assign({}, d, { blockouts: rows });
     }
 
     function renderBlockoutBody(d) {
@@ -5369,7 +5401,8 @@
         h += '<div class="item"' + (stakeOnly ? ' style="border-left:3px solid #1a3a6b;"' : '') + '>'
           + '<div class="item-header"><div class="item-title">' + escapeHtmlDisplay(r.display) + '</div>' + chip + '</div>'
           + '<div class="item-meta">' + escapeHtmlDisplay(r.reason)
-          + (r.addedBy ? ' · added by ' + escapeHtmlDisplay(r.addedBy) : '') + '</div>'
+          + (r.addedBy ? ' · added by ' + escapeHtmlDisplay(r.addedBy) : '')
+          + (r.saving ? ' · <b>saving…</b>' : '') + '</div>'
           + (combined
               ? (r.meetings || []).map(m => '<div class="item-meta" style="margin-top:3px;">🤝 <b>' + escapeHtmlDisplay((m.wards || []).join(', ')) + '</b>'
                   + (m.time ? ' · ' + escapeHtmlDisplay(bkTimeLabel(m.time)) : '')
@@ -5469,6 +5502,7 @@
       const date = (document.getElementById('blockoutDate') || {}).value || '';
       const reason = (document.getElementById('blockoutReason') || {}).value || '';
       if (!date) { showToast('Pick a Sunday first', 'error'); return; }
+      if (new Date(date + 'T12:00:00').getDay() !== 0) { showToast('That date is not a Sunday', 'error'); return; }
       const kind = (document.getElementById('blockoutKind') || {}).value || 'none';
       let meetings = [];
       if (kind === 'combined') {
@@ -5485,7 +5519,12 @@
       try {
         const d = await performAction('sbAddBlockout', { date: date, reason: reason, kind: kind, meetings: meetings });
         if (!d || !d.success) throw new Error((d && d.error) || 'Could not save');
-        if (d.queued) { showToast(kind === 'combined' ? 'Saved — ward items on that Sunday move on, and the conducting high councilors are asked from the ask day' : 'Blocked out — anything on that Sunday is being moved to the next open one', 'success'); _bkMeetings = []; _panelCache = null; setTimeout(loadBlockouts, 14000); return; }
+        if (d.queued) { showToast(kind === 'combined' ? 'Saved — ward items on that Sunday move on, and the conducting high councilors are asked from the ask day' : 'Blocked out — anything on that Sunday is being moved to the next open one', 'success');
+          _bkMeetings = [];
+          bkSetPending(date, { date: date, kind: kind, meetings: meetings,
+            reason: reason || (kind === 'combined' ? 'Combined wards — stake-wide business only' : kind === 'stake-only' ? 'Stake-wide business only' : 'No stake business'),
+            display: new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) });
+          return; }
         if (d.already) showToast('That Sunday was already marked', 'success');
         else if (d.moved && d.moved.length) {
           showToast('Blocked out · moved ' + d.moved.length + ' item' + (d.moved.length === 1 ? '' : 's') + ' to ' + d.nextOpen, 'success');
@@ -5504,7 +5543,7 @@
         const d = await performAction('sbRemoveBlockout', { date: date });
         if (!d || !d.success) throw new Error((d && d.error) || 'Could not remove');
         showToast('Removed', 'success');
-        if (d.queued) { _panelCache = null; setTimeout(loadBlockouts, 14000); } else loadBlockouts();
+        if (d.queued) bkSetPending(date, null); else loadBlockouts();
       } catch (e) {
         showToast('Error: ' + e.message, 'error');
         btn.disabled = false; btn.textContent = 'Remove';
