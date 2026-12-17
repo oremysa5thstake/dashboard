@@ -5339,31 +5339,46 @@
       const upcoming = rows.filter(r => r.date >= today);
       const past = rows.filter(r => r.date < today);
 
-      let h = '<div class="item-meta" style="margin-bottom:10px;">Mark a Sunday as having <b>no stake business</b>, or <b>stake-wide business only</b> (stake conference — no ward sacrament meetings, so ward items move on and the stake clerks confirm and report the stake-wide ones).'
+      _bkWards = d.wards || _bkWards || [];
+      _bkRows = rows;
+      let h = '<div class="item-meta" style="margin-bottom:10px;">Mark a Sunday as having <b>no stake business</b>, <b>stake-wide business only</b> (stake conference — no ward sacrament meetings, so ward items move on and the stake clerks confirm and report the stake-wide ones), or <b>combined wards</b> (the wards meet together — stake-wide business only, and only the high councilor conducting each combined meeting is asked and reports).'
+        + ' Marking a Sunday that is already marked changes it.'
         + (d.nextOpen ? ' Next open Sunday: <b>' + escapeHtmlDisplay(d.nextOpen) + '</b>.' : '') + '</div>';
 
       h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">'
         + '<input type="date" id="blockoutDate" class="form-input" style="max-width:165px;font-size:13px;padding:6px;">'
-        + '<select id="blockoutKind" class="form-input" style="max-width:215px;font-size:13px;padding:6px;">'
+        + '<select id="blockoutKind" class="form-input" style="max-width:215px;font-size:13px;padding:6px;" onchange="bkKindChanged()">'
         +   '<option value="none">No stake business at all</option>'
         +   '<option value="stake-only">Stake-wide business only</option>'
+        +   '<option value="combined">Combined wards</option>'
         + '</select>'
         + '<input type="text" id="blockoutReason" class="form-input" placeholder="Reason (e.g. Stake conference)" style="flex:1 1 180px;min-width:160px;font-size:13px;padding:6px;">'
         + '<button class="btn btn-primary btn-sm" onclick="addBlockout(this)">Mark this Sunday</button>'
-        + '</div>';
+        + '</div>'
+        + '<div id="blockoutMeetings" style="display:none;margin:-4px 0 14px;"></div>';
 
       if (!upcoming.length) h += '<div class="item-meta">No upcoming marked Sundays.</div>';
       else upcoming.forEach(r => {
-        const stakeOnly = r.kind === 'stake-only';
-        const chip = stakeOnly
+        const combined = r.kind === 'combined';
+        const stakeOnly = r.kind === 'stake-only' || combined;
+        const chip = combined
+          ? '<span style="background:#e9f6ec;color:#1d5a2c;border:1px solid #bfe0c7;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;">Combined wards</span>'
+          : stakeOnly
           ? '<span style="background:#e7f0ff;color:#1a3a6b;border:1px solid #c5d9f5;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;">Stake-wide only</span>'
           : '<span style="background:#fdecea;color:#b3261e;border:1px solid #f3c2bd;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;">No stake business</span>';
         h += '<div class="item"' + (stakeOnly ? ' style="border-left:3px solid #1a3a6b;"' : '') + '>'
           + '<div class="item-header"><div class="item-title">' + escapeHtmlDisplay(r.display) + '</div>' + chip + '</div>'
           + '<div class="item-meta">' + escapeHtmlDisplay(r.reason)
           + (r.addedBy ? ' · added by ' + escapeHtmlDisplay(r.addedBy) : '') + '</div>'
-          + (stakeOnly ? '<div class="item-meta" style="margin-top:3px;">Ward items move to the next ordinary Sunday. Stake-wide items stay, and confirming &amp; reporting them goes to the stake clerks.</div>' : '')
-          + '<div class="item-actions"><button class="btn btn-secondary btn-sm" onclick="removeBlockout(\'' + r.date + '\', this)">Remove</button></div>'
+          + (combined
+              ? (r.meetings || []).map(m => '<div class="item-meta" style="margin-top:3px;">🤝 <b>' + escapeHtmlDisplay((m.wards || []).join(', ')) + '</b>'
+                  + (m.time ? ' · ' + escapeHtmlDisplay(bkTimeLabel(m.time)) : '')
+                  + ((m.building || m.room) ? ' · ' + escapeHtmlDisplay([m.building, m.room].filter(Boolean).join(', ')) : '')
+                  + ' — the ' + escapeHtmlDisplay(m.ward) + '’s high councilor conducts</div>').join('')
+                + '<div class="item-meta" style="margin-top:3px;">Ward items move to the next ordinary Sunday. Only the conducting high councilors are asked, and each one’s report counts for every ward in his meeting.</div>'
+              : stakeOnly ? '<div class="item-meta" style="margin-top:3px;">Ward items move to the next ordinary Sunday. Stake-wide items stay, and confirming &amp; reporting them goes to the stake clerks.</div>' : '')
+          + '<div class="item-actions"><button class="btn btn-secondary btn-sm" onclick="editBlockout(\'' + r.date + '\')">Change</button>'
+          + '<button class="btn btn-secondary btn-sm" onclick="removeBlockout(\'' + r.date + '\', this)">Remove</button></div>'
           + '</div>';
       });
 
@@ -5374,17 +5389,103 @@
       return h;
     }
 
+    // ── Combined wards: the meetings editor (2026-12-17) ──
+    // One block per combined meeting: the wards meeting together, which ward's high councilor
+    // conducts, and (optionally) the time and place — blank means the conducting ward's usual.
+    let _bkWards = [], _bkRows = [], _bkMeetings = [];
+    function bkTimeLabel(t) {
+      const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return t || '';
+      const h = +m[1];
+      return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM');
+    }
+    function bkReadMeetings() {
+      const box = document.getElementById('blockoutMeetings');
+      if (!box) return _bkMeetings;
+      box.querySelectorAll('[data-bk-meeting]').forEach((el, i) => {
+        const m = _bkMeetings[i]; if (!m) return;
+        m.wards = Array.from(el.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
+        m.ward = (el.querySelector('[data-bk=ward]') || {}).value || '';
+        m.time = (el.querySelector('[data-bk=time]') || {}).value || '';
+        m.building = ((el.querySelector('[data-bk=building]') || {}).value || '').trim();
+        m.room = ((el.querySelector('[data-bk=room]') || {}).value || '').trim();
+      });
+      return _bkMeetings;
+    }
+    function bkRenderMeetings() {
+      const box = document.getElementById('blockoutMeetings');
+      if (!box) return;
+      const on = (document.getElementById('blockoutKind') || {}).value === 'combined';
+      box.style.display = on ? '' : 'none';
+      if (!on) return;
+      if (!_bkMeetings.length) _bkMeetings = [{ wards: [], ward: '', time: '', building: '', room: '' }];
+      const taken = {};
+      _bkMeetings.forEach((m, i) => (m.wards || []).forEach(w => { taken[w] = i; }));
+      let h = '';
+      _bkMeetings.forEach((m, i) => {
+        const inp = 'class="form-input" style="font-size:13px;padding:6px;" onchange="bkReadMeetings();bkRenderMeetings()"';
+        h += '<div data-bk-meeting="' + i + '" style="border:1px solid #d7e3d9;background:#f6fbf7;border-radius:8px;padding:10px;margin-bottom:8px;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:13px;">Combined meeting ' + (i + 1) + '</b>'
+          + (_bkMeetings.length > 1 ? '<button class="btn btn-secondary btn-sm" onclick="bkRemoveMeeting(' + i + ')">Remove</button>' : '') + '</div>'
+          + '<div class="item-meta" style="margin-bottom:4px;">Wards meeting together</div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:8px;">'
+          + _bkWards.map(w => {
+              const elsewhere = taken[w] !== undefined && taken[w] !== i;
+              return '<label style="font-size:13px;white-space:nowrap;' + (elsewhere ? 'color:#999;' : '') + '"><input type="checkbox" value="' + escapeHtmlDisplay(w) + '"'
+                + ((m.wards || []).indexOf(w) !== -1 ? ' checked' : '') + (elsewhere ? ' disabled' : '')
+                + ' onchange="bkReadMeetings();bkRenderMeetings()"> ' + escapeHtmlDisplay(w) + '</label>';
+            }).join('')
+          + '</div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">'
+          + '<label class="item-meta">High councilor from <select data-bk="ward" ' + inp + '>'
+          +   '<option value="">— choose a ward —</option>'
+          +   (m.wards || []).map(w => '<option value="' + escapeHtmlDisplay(w) + '"' + (w === m.ward ? ' selected' : '') + '>' + escapeHtmlDisplay(w) + '</option>').join('')
+          + '</select></label>'
+          + '<label class="item-meta">Time <input type="time" data-bk="time" value="' + escapeHtmlDisplay(m.time || '') + '" ' + inp + '></label>'
+          + '<input type="text" data-bk="building" placeholder="Building (blank = that ward’s usual)" value="' + escapeHtmlDisplay(m.building || '') + '" class="form-input" style="flex:1 1 170px;font-size:13px;padding:6px;">'
+          + '<input type="text" data-bk="room" placeholder="Room" value="' + escapeHtmlDisplay(m.room || '') + '" class="form-input" style="flex:1 1 120px;font-size:13px;padding:6px;">'
+          + '</div></div>';
+      });
+      h += '<button class="btn btn-secondary btn-sm" onclick="bkAddMeeting()">+ Another combined meeting</button>'
+        + '<div class="item-meta" style="margin-top:6px;">That ward’s high councilor is asked to conduct (his backup if he is away). To have someone else conduct, set it in Stake Business Assignments after he is asked.</div>';
+      box.innerHTML = h;
+    }
+    function bkKindChanged() { bkReadMeetings(); bkRenderMeetings(); }
+    function bkAddMeeting() { bkReadMeetings(); _bkMeetings.push({ wards: [], ward: '', time: '', building: '', room: '' }); bkRenderMeetings(); }
+    function bkRemoveMeeting(i) { bkReadMeetings(); _bkMeetings.splice(i, 1); bkRenderMeetings(); }
+    // "Change" on a marked Sunday: load it into the form; saving replaces it.
+    function editBlockout(date) {
+      const r = (_bkRows || []).find(x => x.date === date);
+      if (!r) return;
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      set('blockoutDate', r.date); set('blockoutKind', r.kind || 'none'); set('blockoutReason', r.reason || '');
+      _bkMeetings = (r.meetings || []).map(m => ({ wards: (m.wards || []).slice(), ward: m.ward || '', time: m.time || '', building: m.building || '', room: m.room || '' }));
+      bkRenderMeetings();
+      const el = document.getElementById('blockoutDate');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
     async function addBlockout(btn) {
       const date = (document.getElementById('blockoutDate') || {}).value || '';
       const reason = (document.getElementById('blockoutReason') || {}).value || '';
       if (!date) { showToast('Pick a Sunday first', 'error'); return; }
+      const kind = (document.getElementById('blockoutKind') || {}).value || 'none';
+      let meetings = [];
+      if (kind === 'combined') {
+        // Checked here because the save is queued: a refusal would otherwise only show up later.
+        meetings = bkReadMeetings().filter(m => (m.wards || []).length || m.ward);
+        if (!meetings.length) { showToast('Tick the wards meeting together', 'error'); return; }
+        for (let i = 0; i < meetings.length; i++) {
+          if (!meetings[i].wards.length) { showToast('Meeting ' + (i + 1) + ': tick the wards meeting together', 'error'); return; }
+          if (!meetings[i].ward || meetings[i].wards.indexOf(meetings[i].ward) === -1) { showToast('Meeting ' + (i + 1) + ': choose which ward’s high councilor conducts', 'error'); return; }
+        }
+      }
       btn.disabled = true; btn.textContent = 'Saving…';
       setSyncing(true);
       try {
-        const kind = (document.getElementById('blockoutKind') || {}).value || 'none';
-        const d = await performAction('sbAddBlockout', { date: date, reason: reason, kind: kind });
+        const d = await performAction('sbAddBlockout', { date: date, reason: reason, kind: kind, meetings: meetings });
         if (!d || !d.success) throw new Error((d && d.error) || 'Could not save');
-        if (d.queued) { showToast('Blocked out — anything on that Sunday is being moved to the next open one', 'success'); _panelCache = null; setTimeout(loadBlockouts, 14000); return; }
+        if (d.queued) { showToast(kind === 'combined' ? 'Saved — ward items on that Sunday move on, and the conducting high councilors are asked from the ask day' : 'Blocked out — anything on that Sunday is being moved to the next open one', 'success'); _bkMeetings = []; _panelCache = null; setTimeout(loadBlockouts, 14000); return; }
         if (d.already) showToast('That Sunday was already marked', 'success');
         else if (d.moved && d.moved.length) {
           showToast('Blocked out · moved ' + d.moved.length + ' item' + (d.moved.length === 1 ? '' : 's') + ' to ' + d.nextOpen, 'success');
