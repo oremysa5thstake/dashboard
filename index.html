@@ -91,6 +91,10 @@
     .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
     .toast.success{background:#1e6b34}
     .toast.error{background:#b3261e}
+    .toast{display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px)}
+    .card-ghost-tint{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:18px;background:rgba(30,107,52,.12);color:#1e6b34;font-size:22px;font-weight:700;opacity:0;border-radius:inherit}
+    .toast-undo{background:none;border:0;color:#fff;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 2px;white-space:nowrap}
+    .toast-undo:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:4px}
     .hidden{display:none!important}
     .error-page{text-align:center;padding:60px 20px}
     .error-page h2{color:#b3261e;margin-bottom:16px}
@@ -1443,7 +1447,8 @@
      * happening while somebody waits for it.
      */
     async function queueActionInPostgres(action, params) {
-      if (!P2_QUEUEABLE.has(action)) return false;
+      // An undo from the message is queued too, so it is applied after the tap it reverses.
+      if (!P2_QUEUEABLE.has(action) && !(action === 'undoAction' && params && params.undoTag)) return false;
       // In the Admin Tools overlay an action is taken AS the viewed user: act_enqueue_as (0170)
       // queues it under THEIR id (what the replay acts as) and notes who really tapped. If it is
       // refused or unavailable, the direct Apps Script path below still posts as the target.
@@ -2235,7 +2240,25 @@
       }
     }
 
+    // Undo in the message: tag the tap, and offer Undo on the next success message (showToast).
     async function performAction(action, params = {}) {
+      if (!TOAST_UNDOABLE.has(action) || params.undoTag) return _performAction(action, params);
+      params.undoTag = newUndoTag();
+      const mine = { tag: params.undoTag, action: action, at: 0, shown: false };
+      _pendingUndo = mine;
+      let res;
+      try { res = await _performAction(action, params); }
+      catch (e) { if (_pendingUndo === mine) _pendingUndo = null; throw e; }
+      if (_pendingUndo === mine) {
+        if (res && res.success === false) { _pendingUndo = null; return res; }
+        mine.at = Date.now();
+        // The tap's own code shows its message as soon as this returns; if it shows none, say "Saved".
+        setTimeout(() => { if (_pendingUndo === mine && !mine.shown) showToast('Saved', 'success'); }, 700);
+      }
+      return res;
+    }
+
+    async function _performAction(action, params = {}) {
       // 🎓 Demo mode: route every action to the local simulator.
       if (DEMO_MODE) return demoPerformAction(action, params);
       if (!/^get|^sb(OpenSundays|Queue)/.test(action)) setTimeout(mtReloadSoon, 0);   // Member Status re-reads its cards
@@ -3073,7 +3096,7 @@
       setSyncing(true);
       try {
         await performAction('sendExtendToBin', { itemId: itemId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Moved to Schedule/Assign bin', 'success');
         scheduleSilentRefresh(800);
       } catch (e) {
@@ -3171,7 +3194,7 @@
       setSyncing(true);
       try {
         await performAction('dismissAppointment', { itemId: itemId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Appointment task dismissed', 'success');
         scheduleSilentRefresh(800);
       } catch (e) {
@@ -3325,7 +3348,7 @@
       setSyncing(true);
       try {
         for (const id of ids.split(',')) await performAction('setApart', { itemId: id });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Recorded as set apart', 'success');
         scheduleSilentRefresh();
         openRosterAfterSetApart(rosterRefs);
@@ -3348,7 +3371,7 @@
       setSyncing(true);
       try {
         await performAction('assignSettingApartGroup', { itemIds: ids, assigneeId: assigneeId, appointmentDateTime: appointmentDateTime });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast(withSchedule ? 'Assigned & scheduled' : 'Assigned', 'success');
         scheduleSilentRefresh();
       } catch (e) {
@@ -3572,7 +3595,7 @@
       setSyncing(true);
       try {
         await performAction(action, { itemId: actionId, response: response });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Done', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -3668,7 +3691,7 @@
       setSyncing(true);
       try {
         await performAction('assignOrdinationInterview', { itemId: actionId, spMemberId: spMemberId, appointmentDateTime: appointmentDateTime });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Interview assigned', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -3691,7 +3714,7 @@
       setSyncing(true);
       try {
         await performAction('sendSettingApartToBin', { itemId: itemId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Moved to the Schedule/Assign bin', 'success');
         scheduleSilentRefresh(800);
       } catch (e) {
@@ -3748,7 +3771,7 @@
       try {
         const d = await performAction('sbSpConductChoose', { itemId: id, personId: sel.value });
         if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
-        const card = btn.closest('.item'); if (card) card.remove();
+        const card = btn.closest('.item'); if (card) dismissCard(card);
         if (!DEMO_MODE) showToast(d.alreadyClosed ? 'Already done' : ('Conducting: ' + (d.conducting || sel.options[sel.selectedIndex].textContent)), 'success');
         scheduleSilentRefresh();
       } catch (e) { showToast('Not assigned: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = 'Assign'; }
@@ -3774,14 +3797,14 @@
         const d = await performAction('sbSpConductPostpone', { itemId: id, rowId: rowId, date: sel.value });
         if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
         if (!DEMO_MODE) showToast('Postponed to ' + sel.options[sel.selectedIndex].textContent, 'success');
-        const li = btn.closest('li'); if (li) li.remove();
-        if (d.remaining === 0) { const card = document.querySelector('[id="sbspWho_' + id + '"]'); const c = card && card.closest('.item'); if (c) c.remove(); }
+        const li = btn.closest('li'); if (li) dismissCard(li);
+        if (d.remaining === 0) { const card = document.querySelector('[id="sbspWho_' + id + '"]'); const c = card && card.closest('.item'); if (c) dismissCard(c); }
         scheduleSilentRefresh();
       } catch (e) { showToast('Not postponed: ' + (e.message || e), 'error'); btn.disabled = false; btn.textContent = 'Postpone'; }
     }
     async function sbSpDismiss(id, btn) {
       btn.disabled = true;
-      try { await performAction('sbSpConductDismiss', { itemId: id }); const c = btn.closest('.item'); if (c) c.remove(); scheduleSilentRefresh(); }
+      try { await performAction('sbSpConductDismiss', { itemId: id }); const c = btn.closest('.item'); if (c) dismissCard(c, true); scheduleSilentRefresh(); }
       catch (e) { showToast('Error: ' + (e.message || e), 'error'); btn.disabled = false; }
     }
 
@@ -3840,7 +3863,7 @@
         if (d.closedTasks) msg += ' · closed ' + d.closedTasks + ' open item' + (d.closedTasks === 1 ? '' : 's');
         showToast(msg, 'success');
         // The card is answered — take it away now rather than when the sheet syncs back.
-        document.querySelectorAll('#item-' + CSS.escape(actionId)).forEach(el => el.remove());
+        document.querySelectorAll('#item-' + CSS.escape(actionId)).forEach(el => dismissCard(el));
         scheduleSilentRefresh(800);
       } catch (e) {
         showToast('Error: ' + e.message, 'error');
@@ -3861,7 +3884,7 @@
         // completeTask() matches on ID regardless of type — but the distinction is worth
         // keeping.)
         await performAction('sbDismissReplacement', { itemId: actionId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Closed', 'success');
         scheduleSilentRefresh(800);
       } catch (e) {
@@ -3961,14 +3984,14 @@
     // The setting apart happened outside the tool. Closes the assign task and marks the member
     // set apart — the same end state as assigning somebody and then completing that task.
     async function recordSettingApartDone(actionId, btn) {
-      if (!confirm('Record this setting apart as already done?\n\nThis completes the task and marks them set apart.')) return;
+      // No "are you sure?" since 2026-12-20: the message that follows has Undo.
       const itemEl = btn ? btn.closest('.item') : null;
       if (itemEl) { itemEl.style.transition = 'opacity 0.2s'; itemEl.style.opacity = '0.25'; itemEl.style.pointerEvents = 'none'; }
       setSyncing(true);
       try {
         const d = await performAction('recordSettingApartDone', { itemId: actionId });
         if (!d || !d.success) throw new Error((d && d.error) || 'Could not record');
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast(d.ordinationTask
           ? 'Recorded — and the Record Ordination form is now waiting for you'
           : 'Recorded as set apart', 'success');
@@ -3997,7 +4020,7 @@
       setSyncing(true);
       try {
         await performAction('assignSettingApart', { itemId: actionId, assigneeId: assigneeId, appointmentDateTime: appointmentDateTime });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast(withSchedule ? 'Assigned & scheduled' : 'Assigned', 'success');
         scheduleSilentRefresh();
       } catch (e) {
@@ -4059,7 +4082,7 @@
       setSyncing(true);
       try {
         await performAction('assignExtendCallGroup', { itemIds: ids, spMemberId: spMemberId, appointmentDateTime: appointmentDateTime });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast(withSchedule ? 'Assigned & scheduled' : 'Assigned', 'success');
         scheduleSilentRefresh();
       } catch (e) {
@@ -4174,7 +4197,7 @@
       setSyncing(true);
       try {
         await performAction('recordExtendAssignResponse', Object.assign({ itemId: actionId, response: response }, sbChoice || {}));
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Response recorded', 'success');
         scheduleSilentRefresh(800);
       } catch (e) {
@@ -4224,7 +4247,7 @@
       setSyncing(true);
       try {
         await performAction('assignExtendCall', { itemId: actionId, spMemberId: spMemberId, appointmentDateTime: appointmentDateTime });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast(withSchedule ? 'Assigned & scheduled' : 'Assigned', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -4349,7 +4372,7 @@
       setSyncing(true);
       try {
         await performAction('releaseHold', { timestamp: timestamp, actorUserId: getActorUserId() });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Hold released — it will be scheduled for Stake Business when ready', 'success');
         scheduleSilentRefresh(1000);
       } catch (e) {
@@ -4391,7 +4414,7 @@
       setSyncing(true);
       try {
         await performAction('markNameTagOrdered', { timestamps: stamps });
-        cards.forEach(c => c.remove());
+        cards.forEach(c => dismissCard(c));
         btn.remove();
         showToast('Marked ' + stamps.length + ' ordered', 'success');
         scheduleSilentRefresh();
@@ -4410,7 +4433,7 @@
       try {
         await performAction('markNameTagOrdered', { timestamp: timestamp });
         const card = document.getElementById('nametag-' + timestamp);
-        if (card) card.remove();
+        if (card) dismissCard(card);
         showToast('Marked ordered', 'success');
         scheduleSilentRefresh();
       } catch (e) {
@@ -4700,7 +4723,7 @@
     function _ackRemoveCards(ids) {
       const sec = document.getElementById('section-ccCompleted');
       if (!sec) return;
-      ids.forEach(id => { const el = sec.querySelector('#item-' + CSS.escape(id)); if (el) el.remove(); });
+      ids.forEach(id => { const el = sec.querySelector('#item-' + CSS.escape(id)); if (el) dismissCard(el); });
       sec.querySelectorAll('.cc-group').forEach(g => {
         const n = g.querySelectorAll('.item').length;
         if (!n) g.remove();
@@ -6010,6 +6033,7 @@
 
     async function undoRecentAction(logId, btn) {
       if (!confirm('Undo this action? The related task will reopen and any sheet changes it made will be reversed.')) return;
+      _pendingUndo = null;   // the message's Undo must not offer to undo something again
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       setSyncing(true);
       try {
@@ -6279,6 +6303,7 @@
         title: 'Recent Actions (Undo)',
         body: '<p>Your last 10 actions taken from this dashboard, newest first. Undoing one reopens the related task, reverses the spreadsheet changes it made, and cancels any follow-up tasks it created.</p>' +
           '<ul>' +
+          '<li>Right after you tap something that can be undone, the message at the bottom of the screen has an <b>Undo</b> button for a few seconds — the quickest way to take back a mis-tap.</li>' +
           '<li>Notifications or emails that already went out can\'t be recalled — where possible a correction email is sent, otherwise you\'ll see a note about what to double-check.</li>' +
           '<li>Clerks, executive secretaries, and the Stake Presidency can also undo other users\' actions if needed.</li>' +
           '</ul>'
@@ -6959,16 +6984,128 @@
       }
     }
 
-    function showToast(message, type = '') {
+    // ── Undo in the message after a tap (2026-12-20) ──
+    // A tap whose action can be undone carries a random tag (performAction). The next success message
+    // — the one the tap's own code shows, or a plain "Saved" if it shows none — gets an Undo button
+    // for 8 seconds. Undo queues `undoAction {undoTag}` behind the tap, so it works even before the
+    // tap has reached the sheet. Kept in step with UNDOABLE_ACTIONS (CoreUndo.js), less anything that
+    // sends a message outside the system (an email cannot be taken back): submitOutOfUnitRecord.
+    const TOAST_UNDOABLE = new Set([
+      'approve', 'approveByMajority', 'accepted', 'declined', 'extended', 'setApart',
+      'complete', 'ccComplete', 'coordinated', 'ackOrdNotify', 'reviewComplete', 'dismissMention', 'acknowledge',
+      'sbConfirm', 'sustainingReportMark', 'sustainingReportAll', 'reportSustaining', 'submitOrdinationReport',
+      'markOrdinationLcrRecorded', 'markCertificatePrinted', 'markCertificateSigned', 'markCertificateDelivered',
+      'markSettingApartLcrRecorded', 'markRecordTaskDone', 'recordSettingApartDone'
+    ]);
+    let _pendingUndo = null, _toastTimer = null;
+
+    // ── A finished card leaves gently (2026-12-20) ──
+    // The card is still removed AT ONCE, so every caller's counting and re-checking works exactly as
+    // before. In its place a look-alike copy (outside the page flow) takes a brief green tint and a
+    // tick, then fades and slides off; whatever sat below glides up into the gap instead of jumping.
+    // No fold. Off screen, hidden, or with "reduce motion" set: plain removal.
+    const _glideFrom = new Map(); let _glideQueued = false;
+    const _GHOST_STYLE = ['background-color', 'background-image', 'border-top', 'border-right', 'border-bottom', 'border-left',
+      'border-radius', 'padding', 'color', 'font', 'line-height', 'text-align', 'box-shadow', 'display', 'flex-direction',
+      'flex-wrap', 'gap', 'align-items', 'justify-content', 'grid-template-columns'];
+    function dismissCard(el, quiet) {
+      if (!el || !el.isConnected) return;
+      const r = el.getBoundingClientRect();
+      const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce || !el.animate || !r.height || r.bottom < 0 || r.top > innerHeight) { el.remove(); return; }
+      // Where everything below sits now: the following siblings at each level (separate subtrees,
+      // so no element is moved twice by its parent's motion), as far as the bottom of the screen.
+      let n = el, seen = 0;
+      while (n && n !== document.body && seen < 60) {
+        for (let sib = n.nextElementSibling; sib && seen < 60; sib = sib.nextElementSibling) {
+          const t = sib.getBoundingClientRect();
+          if (t.top > innerHeight) break;
+          if (t.height && !_glideFrom.has(sib)) _glideFrom.set(sib, t.top);
+          seen++;
+        }
+        n = n.parentElement;
+      }
+      const g = el.cloneNode(true);
+      g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+      const cs = getComputedStyle(el);
+      _GHOST_STYLE.forEach(k => g.style.setProperty(k, cs.getPropertyValue(k)));
+      Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+        margin: '0', boxSizing: 'border-box', overflow: 'hidden', zIndex: 900, pointerEvents: 'none' });
+      g.classList.add('card-ghost'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
+      if (!quiet) {
+        const tint = document.createElement('span');
+        tint.className = 'card-ghost-tint'; tint.textContent = '✓';
+        g.appendChild(tint);
+        tint.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1 }], { duration: 460, fill: 'forwards' });
+      }
+      document.body.appendChild(g);
+      el.remove();
+      g.animate([
+        { opacity: 1, transform: 'none' },
+        { opacity: 1, transform: 'none', offset: quiet ? 0 : .35 },
+        { opacity: 0, transform: 'translateX(32px)' }
+      ], { duration: quiet ? 260 : 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => g.remove();
+      if (!_glideQueued) { _glideQueued = true; queueMicrotask(_glideUp); }
+    }
+    // After the caller's synchronous work (so several removals at once move things once).
+    function _glideUp() {
+      _glideQueued = false;
+      _glideFrom.forEach((top, sib) => {
+        if (!sib.isConnected) return;
+        const dy = top - sib.getBoundingClientRect().top;
+        if (Math.abs(dy) > 1) sib.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }],
+          { duration: 320, easing: 'cubic-bezier(.2,.7,.3,1)', delay: 120 , fill: 'backwards' });
+      });
+      _glideFrom.clear();
+    }
+    function newUndoTag() {
+      return 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function showToast(message, type = '', opts = {}) {
       const toast = document.getElementById('toast');
-      toast.textContent = message;
+      const p = _pendingUndo;
+      // at is 0 while the tap is still in flight: the demo shows its message from inside the action.
+      // Once offered, a later success message inside the window (the tap's own, after "Saved") keeps it.
+      const withUndo = !opts.noUndo && type !== 'error' && p && !p.undone
+        && (p.shown ? Date.now() - p.shown < 7000 : (p.at ? Date.now() - p.at < 4000 : DEMO_MODE));
+      toast.textContent = '';
+      const msg = document.createElement('span');
+      msg.textContent = message;
+      toast.appendChild(msg);
+      if (withUndo) {
+        if (!p.shown) p.shown = Date.now();
+        const b = document.createElement('button');
+        b.className = 'toast-undo';
+        b.textContent = 'Undo';
+        b.onclick = () => undoFromToast(p, b);
+        toast.appendChild(b);
+      }
       toast.className = 'toast ' + type;
-
+      toast.setAttribute('role', 'status');
       setTimeout(() => toast.classList.add('show'), 10);
-
-      setTimeout(() => {
+      clearTimeout(_toastTimer);
+      _toastTimer = setTimeout(() => {
         toast.classList.remove('show');
-      }, 3000);
+        if (withUndo && _pendingUndo === p) _pendingUndo = null;
+      }, withUndo ? 8000 : 3000);
+    }
+
+    async function undoFromToast(p, btn) {
+      if (!p || p.undone) return;
+      p.undone = true;
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      try {
+        await performAction('undoAction', { undoTag: p.tag });
+        // Anything hidden as "just done" must be able to come back at once.
+        _actioned = {}; try { sessionStorage.removeItem('actionedCards'); } catch (e) {}
+        _undoListLoaded = false;
+        showToast('Undone — it will be back in a few seconds', 'success', { noUndo: true });
+        scheduleSilentRefresh(DEMO_MODE ? 0 : 9000);
+      } catch (e) {
+        p.undone = false;
+        showToast('Could not undo: ' + (e.message || 'error') + ' — try Recent Actions', 'error');
+      }
     }
 
     function refreshData() {
@@ -7067,8 +7204,8 @@
       try {
         await performAction(action, Object.assign({ itemId: actionId }, extra || {}));
         _noteActioned(actionId);   // keep it off the screen through the next few stale readings
-        if (itemEl) itemEl.remove();
-        if (cardEl && !cardEl.querySelector('.pair-part')) cardEl.remove();
+        if (itemEl) dismissCard(itemEl);
+        if (cardEl && !cardEl.querySelector('.pair-part')) dismissCard(cardEl);
         else if (cardEl) {
           const left = cardEl.querySelectorAll('.pair-part[data-accept-id]').length;
           const all = cardEl.querySelector('[onclick^="acceptAllInPair"]');
@@ -7208,9 +7345,9 @@
         for (const part of parts) {
           part.style.opacity = '0.25'; part.style.pointerEvents = 'none';
           await performAction('accepted', Object.assign({ itemId: part.dataset.acceptId }, sbChoice || {}));
-          part.remove(); done++;
+          dismissCard(part); done++;
         }
-        if (!card.querySelector('.pair-part')) card.remove(); else btn.parentElement.remove();
+        if (!card.querySelector('.pair-part')) dismissCard(card); else btn.parentElement.remove();
         showToast('Accepted ' + done + ' calling' + (done === 1 ? '' : 's'), 'success');
         scheduleSilentRefresh();
       } catch (e) {
@@ -8836,7 +8973,7 @@
       setSyncing(true);
       try {
         await performAction('sbConfirm', { itemId: actionId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Confirmed — thank you!', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -9055,7 +9192,7 @@
       if (!found) return;
       document.querySelectorAll('#item-' + CSS.escape(actionId)).forEach(el => {
         const left = found.sustainingReportItems.filter(it => typeof it.s === 'undefined').length;
-        if (!left) { el.remove(); return; }   // all reported: the task completes server-side
+        if (!left) { dismissCard(el); return; }   // all reported: the task completes server-side
         const tmp = document.createElement('div');
         tmp.innerHTML = renderSustainingReportItem(found, { isCC: isCC, canReassign: !!(userData && userData.canReassign) });
         el.replaceWith(tmp.firstElementChild);
@@ -9105,7 +9242,7 @@
           if (x && x.actionId === actionId && Array.isArray(x.sustainingReportItems))
             x.sustainingReportItems.forEach(it => { if (typeof it.s === 'undefined') _srPendingMarks[actionId + '|' + it.i] = { s: true, at: Date.now() }; });
         }));
-        if (itemEl) itemEl.remove(); // optimistic: task completes server-side too
+        if (itemEl) dismissCard(itemEl); // optimistic: task completes server-side too
         scheduleSilentRefresh(500);
       } catch (error) {
         showToast('Error: ' + error.message, 'error');
@@ -9124,7 +9261,7 @@
       setSyncing(true);
       try {
         await performAction('sbCheckBackup', { itemId: actionId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Backup high councilor has been notified', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -9140,7 +9277,7 @@
       setSyncing(true);
       try {
         await performAction('sbNeedReplacement', { itemId: actionId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Clerks have been notified', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -9161,7 +9298,7 @@
       setSyncing(true);
       try {
         await performAction('sbHaveReplacement', { itemId: actionId, replacementId: replacementId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Replacement assigned and notified', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -9182,7 +9319,7 @@
       setSyncing(true);
       try {
         await performAction('sbMarkAlreadyConfirmed', { itemId: actionId, confirmedId: confirmedId });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Marked as already confirmed', 'success');
         scheduleSilentRefresh();
       } catch (error) {
@@ -9305,7 +9442,7 @@
           stakeRepCalling: document.getElementById('ordRepStakeRepCalling').value.trim()
         });
         const itemEl = document.getElementById('item-' + currentOrdinationReportItemId);
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Ordination reported — thank you!', 'success');
         closeOrdinationReportModal();
         scheduleSilentRefresh(1000);
@@ -9376,7 +9513,7 @@
         if (!need.length || !need.every(id => texted.has(id))) continue;
         try {
           await performAction('complete', { itemId: it.actionId });
-          document.querySelectorAll('#item-' + CSS.escape(it.actionId)).forEach(el => el.remove());
+          document.querySelectorAll('#item-' + CSS.escape(it.actionId)).forEach(el => dismissCard(el));
           showToast('Everyone still to respond has been texted — task completed', 'success');
           currentData.clerkReviews = currentData.clerkReviews.filter(x => x !== it);
         } catch (e) { console.log('nudge auto-complete failed: ' + (e.message || e)); }
@@ -9520,7 +9657,7 @@
       try {
         await performAction('dismissOouRecord', { itemId: actionId });
         showToast('Closed — already has an out-of-unit record', 'success');
-        if (card) card.remove();
+        if (card) dismissCard(card, true);
       } catch (e) {
         showToast('Error: ' + e.message, 'error');
         if (card) { card.style.opacity = '1'; card.style.pointerEvents = ''; }
@@ -9554,7 +9691,7 @@
           memberName: name, dob: dob, phone: phone, email: email, address: address,
           ward: currentOOUWard, ...sp
         });
-        if (spouseTaskId) document.querySelectorAll('[id^="item-' + CSS.escape(_oouBase(spouseTaskId)) + '"]').forEach(el => el.remove());
+        if (spouseTaskId) document.querySelectorAll('[id^="item-' + CSS.escape(_oouBase(spouseTaskId)) + '"]').forEach(el => dismissCard(el));
         showToast('Out-of-unit record sent to the stake clerks', 'success');
         // Clear the card straight away. The submit happens in a modal, so unlike every other
         // action there was no button on the card to disable — it just sat there looking
@@ -9564,7 +9701,7 @@
           oouCard.style.transition = 'opacity .2s';
           oouCard.style.opacity = '0.35';
           oouCard.style.pointerEvents = 'none';
-          setTimeout(function () { if (oouCard.parentElement) oouCard.remove(); }, 250);
+          setTimeout(function () { if (oouCard.parentElement) dismissCard(oouCard); }, 250);
         }
         closeOutOfUnitModal();
         scheduleSilentRefresh(500);
@@ -9705,7 +9842,7 @@
     function _oouSendDoneUi() {
       const id = _oouSend && _oouSend.itemId;
       closeModal('oouSendModal');
-      if (id) document.querySelectorAll('#item-' + CSS.escape(id)).forEach(el => el.remove());
+      if (id) document.querySelectorAll('#item-' + CSS.escape(id)).forEach(el => dismissCard(el));
       scheduleSilentRefresh(800);
     }
 
@@ -9888,7 +10025,7 @@
         const res = await performAction('clearRosterRow', { itemId: actionId });
         showToast(res.alreadyGone ? 'They were already off the sheet — task closed' : 'Cleared ' + (res.slot || 'from the Stake Callings sheet'), 'success');
         const card = document.getElementById('item-' + actionId);
-        if (card) card.remove();
+        if (card) dismissCard(card, true);
         scheduleSilentRefresh(500);
       } catch (e) {
         showToast('Error: ' + e.message, 'error');
@@ -9940,7 +10077,7 @@
           itemId: actionId,
           newAssigneeId: newAssigneeId
         });
-        if (itemEl) itemEl.remove();
+        if (itemEl) dismissCard(itemEl);
         showToast('Task transferred', 'success');
         scheduleSilentRefresh(1000);
       } catch (error) {
@@ -11370,7 +11507,7 @@
         case 'getRecentActions':
           return { success: true, actions: (s.log || []).slice().reverse().slice(0, 10) };
         case 'undoAction': {
-          const entry = (s.log || []).find(e => e.logId === params.logId);
+          const entry = (s.log || []).find(e => params.undoTag ? e.undoTag === params.undoTag : e.logId === params.logId);
           if (!entry || entry.status === 'Undone') throw new Error('That action has already been undone.');
           const restored = JSON.parse(entry.snapshot);
           restored.log = s.log;                       // keep the history itself
@@ -11512,7 +11649,7 @@
           logId: 'LOG_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
           description: demoActionLabel(action, params, id),
           when: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-          status: 'Active', snapshot: _snapshot
+          status: 'Active', snapshot: _snapshot, undoTag: params.undoTag || ''
         });
         if (s.log.length > 30) s.log = s.log.slice(-30);
       }
