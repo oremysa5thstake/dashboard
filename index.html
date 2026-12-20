@@ -6332,6 +6332,7 @@
           '<ul>' +
           '<li><b>🕒 How long, 📝 why:</b> each paused or canceled item shows when it was stopped, by whom, and the reason if one was given. The reason is seen only here. High councilors do not see paused or canceled items, except their own ward\'s ward-level ones in Member Status.</li>' +
           '<li><b>High councilors</b> see only their own ward\'s paused ward-level items here, without the reason, so they stay in mind. Only the stake presidency, clerks and secretaries can resume them.</li>' +
+          '<li><b>Pausing a calling</b> — even one on this Sunday\'s agenda: open the person in Member Status and use <b>⏸️ Pause</b> or <b>❌ Cancel</b> under the calling (or the Status column in Sheet Views → Callings). It comes off the Stake Business sheet, the agenda document and the conductor\'s report.</li>' +
           '<li><b>Pausing an ordination:</b> open the person in Member Status and use <b>⏸️ Pause</b> under the ordination. Its tasks are set aside (not closed) and return when you resume.</li>' +
           '<li><b>▶️ Resume:</b> Sets a paused/canceled row back to <b>Standard</b>. Downstream processing picks back up.</li>' +
           '<li><b>❌ Cancel Permanently:</b> Only shown on paused rows. Moves the row from Paused to Canceled.</li>' +
@@ -8214,6 +8215,10 @@
                 (c.status && c.status.toLowerCase() !== 'standard' && c.status !== ''
                   ? ' — <span class="status-badge ' + escapeHtmlDisplay(c.status.toLowerCase()) + '">' + escapeHtmlDisplay(c.status) + '</span>' : '') +
                 '</div>';
+        // Pause / cancel / resume — clerks, secretaries, presidency (2026-12-20: a calling could only
+        // be paused from one of its task cards, and at some steps it has none — e.g. accepted and on
+        // this Sunday's agenda). The same handler as those cards. (c.status is absent in the demos.)
+        if (c.status !== undefined) html += renderCallingControls({ callingStatus: c.status, callingRefId: c.timestamp });
         html += mtSlot('CA', c.timestamp);
       });
 
@@ -8654,8 +8659,8 @@
                   : newStatus === 'canceled' ? What + ' canceled'
                   : What + ' updated';
         showToast(msg + (res && res.onAgenda ? ' — it is on the stake business agenda: remove that line on the Stake Business sheet' : ''), res && res.onAgenda ? 'warning' : 'success');
-        // Member Status is where an ordination is paused from: redraw it once the change has synced.
-        if (isOrd && memberStatusData && document.getElementById('msSearch')) { try { reloadMemberStatus(Date.now()); } catch (e) {} }
+        // Member Status is where a calling or ordination may be paused from: redraw it once synced.
+        if (memberStatusData && document.getElementById('msSearch')) { try { reloadMemberStatus(Date.now()); } catch (e) {} }
         scheduleSilentRefresh(500); // refresh quickly so badges / item filtering update
       } catch (e) {
         if (btn) { btn.disabled = false; btn.textContent = originalText; }

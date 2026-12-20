@@ -1511,6 +1511,21 @@ const TABS = {
            frozen: true, formatter: nameFormatter }, 'callings', 'sheet_ref'),
       ed({ title: 'Calling', field: 'calling', minWidth: 205, headerFilter: 'input',
            formatter: nameFormatter }, 'callings', 'sheet_ref'),
+      // Status beside the calling (moved 2026-12-20).
+      // Editable for pause / cancel / resume only — the rest of this column is the pipeline stage
+      // the database derives, which is not something to type. Saving goes through the same
+      // handler as the dashboard's calling controls, so the clean-up a pause does still happens.
+      ed({ title: 'Status', field: 'status', width: 112, headerTooltip: 'Click a cell to Pause, Cancel or Resume this request',
+        formatter: c => {
+          const v = c.getValue() || '';
+          const tone = v === 'complete' ? '#2e7d32'
+            : (v === 'paused' || v === 'canceled') ? '#7a4a00'
+            : v === 'declined' ? '#c62828' : '#555';
+          // ▾ says the cell is a menu: click it to Pause, Cancel or Resume (2026-12-20 — it sat past
+          // the approver columns and was not found when it was needed).
+          return '<span style="color:' + tone + ';font-weight:600;">' + esc(v) + '</span><span style="opacity:.45;float:right;">▾</span>';
+        } }, 'callings', 'sheet_ref', 'list',
+        { values: { paused: '⏸ Pause', canceled: '❌ Cancel', resume: '▶ Resume' } }),
       ed({ title: 'Ward', field: 'ward', width: 128, headerFilter: 'list',
            headerFilterParams: { valuesLookup: true, clearable: true },
            formatter: nameFormatter }, 'callings', 'sheet_ref', wardEditor),
@@ -1542,18 +1557,6 @@ const TABS = {
            headerFilterParams: { valuesLookup: true, clearable: true } },
          'callings', 'sheet_ref', 'list', { values: ['normal', 'urgent'] }),
       '@APPROVERS@',
-      // Editable for pause / cancel / resume only — the rest of this column is the pipeline stage
-      // the database derives, which is not something to type. Saving goes through the same
-      // handler as the dashboard's calling controls, so the clean-up a pause does still happens.
-      ed({ title: 'Status', field: 'status', width: 106,
-        formatter: c => {
-          const v = c.getValue() || '';
-          const tone = v === 'complete' ? '#2e7d32'
-            : (v === 'paused' || v === 'canceled') ? '#7a4a00'
-            : v === 'declined' ? '#c62828' : '#555';
-          return '<span style="color:' + tone + ';font-weight:600;">' + esc(v) + '</span>';
-        } }, 'callings', 'sheet_ref', 'list',
-        { values: { paused: '⏸ Pause', canceled: '❌ Cancel', resume: '▶ Resume' } }),
       { title: 'Appr', field: 'approved_count', width: 64, hozAlign: 'right',
         formatter: c => {
           // The sheet turns the approval block green once every approver has said yes.
