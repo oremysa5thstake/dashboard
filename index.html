@@ -5677,7 +5677,7 @@
       _assignmentsData = d;
       const rows = d.rows || [];
       const anyShuffled = rows.some(r => r.shuffled);
-      let h = '<div class="item-meta" style="margin-bottom:10px;">Conducting assignments for <b>' + escapeHtmlDisplay(d.sunday) + '</b>. Edit a name to change who is asked on ' + askDay() + '.</div>';
+      let h = '<div class="item-meta" style="margin-bottom:10px;">Conducting assignments for <b>' + escapeHtmlDisplay(d.sunday) + '</b>. Edit a name to change who is asked on ' + askDay() + '. To change where or when a ward meets, use <b>Sheet Views → SB Assignments</b>.</div>';
 
       if (anyShuffled) {
         h += '<div class="item" style="border-left:3px solid #856404;">'

@@ -862,6 +862,14 @@ function rememberPendingEdit(grid, rowKey, field, value) {
     localStorage.setItem(PENDING_KEY, JSON.stringify(p));
   } catch (e) {}
 }
+/** An edit that will not show in this grid (kept elsewhere): do not lay it over a reload. */
+function forgetPendingEdit(grid, rowKey, field) {
+  try {
+    const p = pendingEdits();
+    delete p[grid + '\u0001' + rowKey + '\u0001' + field];
+    localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+  } catch (e) {}
+}
 function applyPendingEdits(rows, grid, keyField) {
   const p = pendingEdits(), keys = Object.keys(p).filter(k => k.split('\u0001')[0] === grid);
   if (!keys.length || !keyField) return;
@@ -1183,6 +1191,14 @@ function sbaPerson(field) {
   };
 }
 
+// Where and when a ward meets. Italic while a combined meeting stands in for the ward's own.
+const SBA_PLACE = { building: 'building', room: 'room', meeting: 'meeting time' };
+function sbaPlace(c) {
+  const v = esc(c.getValue() || '');
+  return c.getRow().getData().combined
+    ? `<span title="This Sunday’s combined meeting. The ward’s usual one comes back on Monday." style="font-style:italic">${v}</span>` : v;
+}
+
 async function saveAssignmentCell(cell) {
   if (_quietSet) return;   // a value put back by code, not an edit (see setQuietly)
   const row = cell.getRow().getData(), field = cell.getField(), before = cell.getOldValue();
@@ -1202,6 +1218,12 @@ async function saveAssignmentCell(cell) {
     }
     markGridsStale();
     if (el) { el.style.outline = '2px solid #4caf50'; setTimeout(() => { el.style.outline = ''; }, 900); }
+    // A combined week: the change was kept as the ward's usual schedule, so this Sunday's stays on screen.
+    if (row.combined && SBA_PLACE[field]) {
+      setQuietly(cell, before);
+      forgetPendingEdit('assignments', String(row.row), field);
+      toast('Saved as the ' + row.ward + '’s usual ' + SBA_PLACE[field] + ': ' + (value || '(blank)') + '. This Sunday is combined, so the combined meeting stays here until Monday. To change that meeting, use Stake Business blockout dates on the dashboard.');
+    }
     sheetsPerf('assignments.' + field, performance.now() - _t0);
   } catch (e) {
     setQuietly(cell, before);
@@ -1289,6 +1311,14 @@ function sheetsPerf(act, ms) {
   } catch (e) {}
 }
 
+/** Rows whose ward is in a combined meeting this coming Sunday: their place and time are that meeting's. */
+function markCombinedRows(p) {
+  const sunday = p.conductingCandidates && p.conductingCandidates.sunday;
+  const b = ((p.sbBlockouts && p.sbBlockouts.blockouts) || []).find(x => x.date === sunday && x.kind === 'combined');
+  const wards = [].concat(...((b && b.meetings) || []).map(m => m.wards || []));
+  (p.sbAssignments.rows || []).forEach(r => { r.combined = wards.indexOf(r.ward) !== -1; });
+}
+
 /** The dashboard's sbAssignments panel (panels_for, computed live) — clerks/secretaries/presidency. */
 async function assignmentsFromPostgres() {
   try {
@@ -1301,6 +1331,7 @@ async function assignmentsFromPostgres() {
     if (!r.ok) return null;
     const rows = await r.json();
     const p = rows && rows[0] && rows[0].payload;
+    if (p && p.sbAssignments) markCombinedRows(p);
     return (p && p.sbAssignments) || null;
   } catch (e) { return null; }
 }
@@ -1683,9 +1714,9 @@ const TABS = {
     label: '🗓️ SB Assignments', api: 'getStakeBusinessAssignments', key: 'row', grid: 'assignments',
     cols: [
       { title: 'Ward', field: 'ward', width: 110, frozen: true, headerSort: false },
-      edA({ title: 'Building', field: 'building', minWidth: 170 }),
-      edA({ title: 'Room', field: 'room', width: 120 }),
-      edA({ title: 'Sacrament meeting', field: 'meeting', width: 130, headerTooltip: 'A time, e.g. 5:30 PM' }),
+      edA({ title: 'Building', field: 'building', minWidth: 170, formatter: sbaPlace, headerTooltip: 'Printed in the Stake Business document' }),
+      edA({ title: 'Room', field: 'room', width: 120, formatter: sbaPlace, headerTooltip: 'Printed in the Stake Business document' }),
+      edA({ title: 'Sacrament meeting', field: 'meeting', width: 130, formatter: sbaPlace, headerTooltip: 'A time, e.g. 5:30 PM. Printed in the Stake Business document' }),
       edA({ title: 'Conducting', field: 'conducting', width: 150, formatter: sbaPerson('conducting') }, 'conducting'),
       edA({ title: 'Ward HC', field: 'wardHC', width: 140, formatter: sbaPerson('wardHC') }, 'hc'),
       edA({ title: 'Backup HC', field: 'backupHC', width: 140, formatter: sbaPerson('backupHC') }, 'hc'),
@@ -2018,6 +2049,8 @@ const TAB_HELP = {
   assignments: { title: 'Stake Business Assignments', body:
     '<p>One row per ward — the <b>Stake Business Assignments</b> sheet: where and when it meets, who conducts its stake business, and its ward and backup high councilors.</p>'
     + '<ul><li>Click a cell to edit; it saves at once. Setting <b>Conducting</b> to a person closes that ward’s open availability tasks.</li>'
+    + '<li><b>When a ward’s schedule changes</b>, change its Building, Room or Sacrament meeting here, once its last Sunday on the old schedule is over. The Stake Business document prints them in its table and at the top of each ward’s page, and they also decide the last moment a calling can still be added for that Sunday.</li>'
+    + '<li>In the week of a <b>combined Sunday</b> those three columns show the combined meeting, in <i>italic</i>. A change made that week is kept as the ward’s usual schedule and appears on Monday. The combined meeting itself is changed under Stake Business blockout dates on the dashboard.</li>'
     + '<li><b>Standing</b> Ward / Backup HC are the usual assignments. Every Monday they are copied back into this week’s columns, so a one-week swap only needs this week’s column.</li>'
     + '<li>A name in <span style="color:#b26500;font-weight:600">amber ✈︎</span> is away that Sunday; <i>italic</i> means this week differs from the standing assignment.</li></ul>' },
   tasks: { title: 'Action Items', body:
