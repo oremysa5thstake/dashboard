@@ -1940,7 +1940,7 @@
       box.innerHTML = `<div class="section"><div class="section-header${open ? ' expanded' : ''}" onclick="toggleSection('bishopPlans')">
           <div class="section-title">🧑‍⚖️ New Bishops</div><div class="section-meta">${risky ? '<span class="section-count" style="background:#dc3545">' + risky + '</span>' : (plans.length ? '<span class="section-count">' + plans.length + '</span>' : '')}<span class="chevron">▼</span></div></div>
         <div class="section-content${open ? ' expanded' : ''}" id="section-bishopPlans"><div class="section-inner">
-          <div class="item-meta" style="margin-bottom:8px">A bishop is called outside this app. Plan him here to put him on that Sunday's stake business; his counselors (and the outgoing counselors' releases) are then read with him. Once he is sustained, change his ward's Bishop row in Sheet Views › Stake Callings — the stake business document takes his name from there.</div>
+          <div class="item-meta" style="margin-bottom:8px">A bishop is called outside this app. Plan him here to put him on that Sunday's stake business; his counselors (and the outgoing counselors' releases) are then read with him. Once he is reported sustained, the stake clerks get a task to put his name on Stake Callings — the stake business document takes it from there.</div>
           ${cards}
           <button class="btn btn-primary btn-sm" onclick="openBishopPlan('')">📅 Plan a new bishop</button>
         </div></div></div>`;
@@ -3404,6 +3404,7 @@
             ${assignedInfo}
             <div class="item-meta" style="color:#1e3a5f;background:#e8f0fb;padding:8px;border-radius:4px;margin-top:6px;">📇 ${rRemove
               ? '<strong>Released.</strong> If someone is taking this slot, this closes itself when they are saved. If nobody is, clear the row.'
+              : /^Calling:\s*Bishop\s*$/m.test(rn) ? '<strong>New bishop.</strong> Put his name on his ward\'s Bishop row in place of the outgoing bishop\'s. The stake business document takes his name from there.'
               : '<strong>New on the Stake Callings sheet.</strong> Collect their details and pick their slot. You can save before they have a Slack ID — invite them to Slack with their email, then come back and add it.'}</div>
             ${rStatus ? `<div class="item-meta" style="color:#856404;font-weight:600;">⏳ ${escapeHtmlDisplay(rStatus)}</div>` : ''}
             <div class="item-actions">${rosterTaskButton(item)}</div>
@@ -9897,6 +9898,9 @@
     }
 
     function renderRosterForm(info) {
+      // A new bishop planned without a name comes as "New bishop": the form starts empty.
+      const isBishop = /^bishop\b/i.test(String(info.calling || '').trim());
+      if (isBishop && info.member === 'New bishop') { info.member = ''; info.titleGuess = 'Bishop '; }
       const v = info.saved || {};
       const esc = escapeHtmlDisplay;
       const slotOpts = (info.slots || []).map(sl => {
@@ -9917,16 +9921,16 @@
         <input class="form-input" id="${id}" value="${esc(val == null ? '' : String(val))}" ${attrs || ''}></div>`;
       document.getElementById('rosterBody').innerHTML = `
         <div style="font-size:13px;color:#555;line-height:1.5;background:#e8f0fb;border-radius:6px;padding:10px 12px;margin-bottom:14px;">
-          <strong>${esc(info.member)}</strong> — ${esc(info.calling)}${info.ward ? ' (' + esc(info.ward) + ')' : ''}.
+          ${info.member ? '<strong>' + esc(info.member) + '</strong> — ' : ''}${esc(info.calling)}${info.ward ? ' (' + esc(info.ward) + ')' : ''}.
           Saving writes their row on Stake Callings${/high councilor|stake president/i.test(info.calling) ? ', their approval/sustaining columns' : ''}${info.wardScoped ? '' : ' and, if you give a ward, that ward\'s Ward HC on Stake Business Assignments'}.
-          Whoever held the slot is replaced. Notifications start as <em>Hourly</em> (primary) and <em>Daily</em> (CC'd).
+          Whoever held the slot is replaced.${isBishop ? ' The stake business document then names him.' : ''}${noSlack ? '' : " Notifications start as <em>Hourly</em> (primary) and <em>Daily</em> (CC'd)."}
         </div>
         <div class="form-group"><label class="form-label">Slot *</label>
           <select class="form-input" id="rosterSlot" onchange="rosterSlotChanged()">${slotOpts}</select>
           <div id="rosterSlotWarn" class="item-meta" style="color:#b45309;margin-top:4px;"></div></div>
-        ${field('rosterTitle', 'Title Name * <span style="color:#888;font-weight:400;">(e.g. Bro. Smith)</span>', v.title || info.titleGuess)}
+        ${field('rosterTitle', 'Title Name * <span style="color:#888;font-weight:400;">(e.g. ' + (isBishop ? 'Bishop' : 'Bro.') + ' Smith)</span>', v.title || info.titleGuess)}
         ${field('rosterName', 'Full Name *', v.name || info.member)}
-        ${field('rosterEmail', 'Email * <span style="color:#888;font-weight:400;">(' + (noSlack ? 'ward-clerk emails go here' : 'used to invite them to Slack') + ')</span>', v.email, 'type="email" placeholder="name@example.com"')}
+        ${field('rosterEmail', 'Email ' + (isBishop ? '' : '* ') + '<span style="color:#888;font-weight:400;">(' + (isBishop ? 'optional' : noSlack ? 'ward-clerk emails go here' : 'used to invite them to Slack') + ')</span>', v.email, 'type="email" placeholder="name@example.com"')}
         ${field('rosterPhone', 'Phone', v.phone, 'type="tel" placeholder="e.g. 801-555-1234"')}
         ${info.wardScoped ? '' : `<div class="form-group"><label class="form-label">Ward Assignment</label><select class="form-input" id="rosterWard">${wardOpts}</select></div>`}
         ${hcFields ? `${field('rosterResp1', 'First Responsibility', v.resp1)}
@@ -9944,7 +9948,7 @@
       const warn = document.getElementById('rosterSlotWarn');
       if (!warn) return;
       const nameKey = x => String(x || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-      warn.textContent = (sl && sl.name && !sl.leaving && nameKey(sl.name) !== nameKey(info.member))
+      warn.textContent = (sl && sl.name && !sl.leaving && !/^bishop\b/i.test(String(info.calling || '').trim()) && nameKey(sl.name) !== nameKey(info.member))
         ? '⚠️ ' + sl.name + ' is in this slot and is not being released — saving replaces them.' : '';
     }
 
@@ -9953,8 +9957,9 @@
       const params = { itemId: currentRosterItemId, row: g('rosterSlot'), title: g('rosterTitle'), name: g('rosterName'),
         email: g('rosterEmail'), phone: g('rosterPhone'), ward: g('rosterWard'), resp1: g('rosterResp1'),
         resp2: g('rosterResp2'), presidency: g('rosterPresidency'), slackId: g('rosterSlack') };
-      if (!params.row || !params.title || !params.name || !params.email) {
-        showToast('Slot, title name, full name and email are required', 'error'); return;
+      const forBishop = /^bishop\b/i.test(String((currentRosterInfo && currentRosterInfo.calling) || '').trim());
+      if (!params.row || !params.title || /^bishop$/i.test(params.title) || !params.name || (!params.email && !forBishop)) {
+        showToast(forBishop ? 'Title name (e.g. Bishop Smith) and full name are required' : 'Slot, title name, full name and email are required', 'error'); return;
       }
       // Checked here because the save is queued: a refusal from the server would arrive too late
       // to show. The server still checks the same things.
@@ -9981,7 +9986,8 @@
         }
         const esc = escapeHtmlDisplay;
         const lines = ['✓ Saved to <strong>' + esc(res.slot || 'Stake Callings') + '</strong>' + (res.replaced ? ' (replacing ' + esc(res.replaced) + ')' : '') + '.'];
-        if (res.voteColumns || res.queued) lines.push('✓ Their approval / sustaining vote columns follow the roster.');
+        if (res.voteColumns || (res.queued && !res.noSlack)) lines.push('✓ Their approval / sustaining columns follow the roster.');
+        if (forBishop) lines.push('✓ The stake business document will name him.');
         if (res.wardAssignments) lines.push('✓ Stake Business Assignments ' + (res.queued ? 'will be updated' : 'updated') + '.');
         if (res.noSlack) {
           lines.push('✓ Task complete — ' + (/^bishop/i.test(String((currentRosterInfo && currentRosterInfo.calling) || '')) ? 'bishops' : 'ward clerks') + ' don\'t need a Slack ID.');
