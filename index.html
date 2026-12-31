@@ -48,6 +48,9 @@
     .summary-card .number{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
     .summary-card .label{font-size:14px}
     .summary-card.urgent .number{font-weight:700}
+    .review-info{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;background:#e8eef5;color:#132a43;padding:12px 16px;border-radius:12px;margin-bottom:12px;font-size:14px}
+    .review-info strong{font-size:16px;display:block}
+    .review-end{font-weight:600;font-size:14px;color:#535f6c;margin:20px 0 12px}
     .section{background:#fff;border:1px solid #e2e4e7;border-radius:14px;margin-bottom:12px;overflow:hidden}
     .section-header{padding:14px 20px;background:#fff;border-bottom:1px solid transparent;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background-color .15s ease-out}
     .section-header.expanded{border-bottom-color:#eef0f2}
@@ -370,7 +373,7 @@
       <div class="header-right">
         <button class="header-btn" id="memberStatusBtn" onclick="openMemberStatus()" style="display:none;">🔍 Member Status</button>
         <button class="header-btn" onclick="openNewTaskModal()">+ New Task</button>
-        <button class="header-btn" onclick="toggleSettings()">⚙️</button>
+        <button class="header-btn" onclick="toggleSettings()" title="Settings" aria-label="Settings">⚙️</button>
         <button class="header-btn" id="refreshBtn" onclick="refreshData()" title="Refresh data">🔄 Refresh</button>
         <span id="syncIndicator" style="font-size:11px;opacity:0.65;visibility:hidden;padding:3px 8px;background:rgba(255,255,255,.15);color:#fff;border-radius:4px;">⏳ Syncing</span>
       </div>
@@ -695,6 +698,7 @@
     // opened, shows a red bar the whole time, and changes nothing for anyone else.
     (function () {
       try {
+        if (new URLSearchParams(location.search).has('review')) return;
         var m = /[?&]dbdown=([01])/.exec(location.search);
         if (m) { if (m[1] === '1') sessionStorage.setItem('dbdownTest', '1'); else sessionStorage.removeItem('dbdownTest'); }
         if (sessionStorage.getItem('dbdownTest') !== '1') return;
@@ -892,7 +896,7 @@
           if (!response.ok) return;
           data = await response.json();
         }
-        if (!data || data.success === false) return;
+        if (!data || data.success === false || (reviewTopic && data.userId !== userId)) return;
         if (!p2ViewingTarget()) saveDashboardCache(data);   // never store someone else's dashboard as ours
         // Re-render when anything the person can see changed — not only the counts. Comparing counts
         // alone hid every change that moves no count: a rescheduled appointment kept showing its old
@@ -1100,7 +1104,40 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
 
+    // An assistant can suggest a topic. Only this browser, after normal sign-in,
+    // locates the person's sections. No action, target, date or identity in a shortcut.
+    const REVIEW_GROUPS = {
+      approvals: ['My approvals', ['approvals', 'approvals'], ['ordinations', 'ordinations']],
+      scheduling: ['Scheduling', ['appointments', 'appointmentItems'], ['ordInterviewSched', 'ordinationInterviewSchedules'], ['interviews', 'interviews'], ['extendAssign', 'extendAssignItems']],
+      clerk: ['Clerk reviews and ordination records', ['clerkReviews', 'clerkReviews'], ['ordCertificates', 'ordinationCertificates'], ['ordReports', 'ordinationReports']],
+      tasks: ['My tasks and mentions', ['mytasks', 'myTasks'], ['mentions', 'mentions']],
+      assignments: ['Extending and setting apart', ['extend', 'extendItems'], ['settingAparts', 'settingAparts'], ['extendAssign', 'extendAssignItems'], ['settingApartAssign', 'settingApartAssignItems']]
+    };
+    // Some sections are relevant to two questions. Show each only once in the overview.
+    const REVIEW_SECTIONS = new Map([
+      ...Object.values(REVIEW_GROUPS).flatMap(group => group.slice(1)),
+      ['nameTags', 'nameTagsToOrder'], ['coordinateOrd', 'coordinateItems'],
+      ['ordNotify', 'ordinationNotifications'], ['ordInterviews', 'ordinationInterviews'],
+      ['stakeBusiness', 'stakeBusinessItems'], ['sbSpConduct', 'sbSpConductItems'],
+      ['sbReplace', 'sbReplacementItems'], ['sustainingReports', 'sustainingReports'],
+      ['unconfirmedSustainings', 'unconfirmedSustainings']
+    ]);
+    const REVIEW_TOPICS = { attention: ['My pending work', ...REVIEW_SECTIONS], ...REVIEW_GROUPS };
+    let reviewTopic = '';
+    function readReviewTopic(search, hash) {
+      const query = new URLSearchParams(search);
+      if (!query.has('review')) return '';
+      const key = query.get('review');
+      if (hash || Array.from(query).length !== 1 || !Object.prototype.hasOwnProperty.call(REVIEW_TOPICS, key)) return null;
+      return key;
+    }
+
     function initApp() {
+      reviewTopic = readReviewTopic(location.search, location.hash);
+      if (reviewTopic === null) {
+        showErrorPage('Use a dashboard shortcut', 'Choose a topic on the <a href="assistant.html" rel="noreferrer">AI assistant page</a>. A shortcut cannot sign you in or select another account.');
+        return;
+      }
       // 🎓 Demo mode: no login, no backend — everything is simulated locally.
       if (DEMO_MODE) { demoInit(); return; }
 
@@ -1123,13 +1160,6 @@
         window.__linkCode = lkFromUrl;
       }
 
-      // Debug logging
-      console.log('PWA Mode:', isStandalone);
-      console.log('userId from URL:', userId);
-      console.log('Current URL:', window.location.href);
-      console.log('Hash:', window.location.hash);
-      console.log('Search:', window.location.search);
-
       // If userId in URL, save to ALL storage types for maximum PWA compatibility
       if (userId) {
         saveUserId(userId);
@@ -1141,15 +1171,18 @@
         // If not in URL, try to get from any storage type (PWA home screen launch)
         userId = cleanParam(loadUserId()) || null;
         if (userId) saveUserId(userId);          // heals an id stored with extra text on the end
-        console.log('Retrieved userId from storage:', userId);
         try { if (userId) window.__linkCode = cleanParam(localStorage.getItem('dashLinkCode:' + userId)); } catch (e) {}
-        // If we got it from storage, add it to the URL hash
-        if (userId && !window.location.hash.includes('userId')) {
+        // Keep a shortcut clean. Normal PWA launches retain their hash.
+        if (userId && !reviewTopic && !window.location.hash.includes('userId')) {
           window.history.replaceState(null, '', `#userId=${userId}` + (window.__linkCode ? `&lk=${window.__linkCode}` : ''));
         }
       }
 
       if (!userId) {
+        if (reviewTopic) {
+          showErrorPage('Open your own dashboard first', 'Use your personal dashboard link from Slack in this browser. Then reopen the shortcut. Keep your personal link out of chat.');
+          return;
+        }
         const message = isStandalone
           ? 'To use the home screen app:<br>1. Open your dashboard link in Safari first<br>2. Then add to home screen<br><br>Contact your stake clerk for your link.'
           : 'Please use the link provided in your notification.';
@@ -1164,7 +1197,8 @@
       }
 
       // Load dashboard and users
-      loadDashboardData();
+      // A shortcut should not present a cached empty list as a current answer.
+      loadDashboardData(!!reviewTopic);
       loadUsers();
     }
 
@@ -1633,6 +1667,10 @@
       {
         const fast = await loadFromPostgres();
         if (fast) {
+          if (reviewTopic && fast.userId !== userId) {
+            showErrorPage('Check your account', 'Reopen your personal dashboard link in this browser before using a shortcut.');
+            return;
+          }
           saveDashboardCache(fast);
           onDataLoaded(fast);
           return;
@@ -1643,7 +1681,7 @@
       }
 
       // Show cached data immediately — eliminates blank spinner for returning users
-      if (!forceRefresh) {
+      if (!forceRefresh && !reviewTopic) {
         const cached = loadDashboardCache();
         if (cached) {
           onDataLoaded(cached);
@@ -1679,6 +1717,10 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         const data = await response.json();
         recordPerf(forceRefresh ? 'load(fresh)' : 'load(cold)', performance.now() - _t0, data);
+        if (reviewTopic && (!data || data.success !== true || data.userId !== userId)) {
+          showErrorPage('Check your account', 'Reopen your personal dashboard link in this browser before using a shortcut.');
+          return;
+        }
         if (!data.success && data.error) throw new Error(data.error);
         saveDashboardCache(data);
         onDataLoaded(data);
@@ -2452,6 +2494,46 @@
     }
 
     // Rendering functions
+    // Put the existing sections first without duplicating their controls or
+    // changing any of the rules for who may see or act on a card.
+    function showReviewFirst(data) {
+      if (!reviewTopic || showSettings || renderTargetId !== 'content' || p2ViewingTarget() || data.userId !== userId) return;
+      const content = document.getElementById('content');
+      const [title, ...groups] = REVIEW_TOPICS[reviewTopic];
+      const moves = [];
+      const intro = document.createElement('div');
+      intro.className = 'review-info';
+      intro.id = 'myReview';
+      const end = document.createElement('div');
+      end.className = 'review-end';
+      end.textContent = 'Rest of my dashboard';
+      content.prepend(intro, end);
+      for (const [id, key] of groups) {
+        if (!(data[key] || []).some(item => !item.isCC)) continue;
+        const section = content.querySelector('#section-' + id)?.closest('.section');
+        if (!section) continue;
+        const marker = document.createComment(id);
+        section.before(marker);
+        end.before(section);
+        moves.push([marker, section]);
+      }
+      const text = moves.length ? 'Review these items here. No details are sent back to your assistant.'
+                                : 'No items assigned to you in this category.';
+      intro.innerHTML = '<div><strong>' + title + '</strong>' + text + '</div>'
+        + '<button class="btn btn-secondary">Restore usual order</button>';
+      intro.querySelector('button').onclick = () => {
+        for (const [marker, section] of moves) {
+          if (section.isConnected) marker.replaceWith(section);
+          else marker.remove();
+        }
+        reviewTopic = '';
+        history.replaceState(null, '', location.pathname);
+        intro.remove();
+        end.remove();
+        document.getElementById('refreshBtn').focus({preventScroll:true});
+      };
+    }
+
     function renderDashboard(data) {
 
       let html = '';
@@ -2708,17 +2790,8 @@
       }
 
       // Empty state
-      const hasAnyItems = data.approvals?.length || data.extendItems?.length ||
-          data.ordinations?.length || data.appointmentItems?.length ||
-          data.coordinateItems?.length || data.ordinationNotifications?.length ||
-          data.settingAparts?.length || data.clerkReviews?.length ||
-          data.interviews?.length || data.ordinationInterviewSchedules?.length ||
-          data.ordinationInterviews?.length || data.ordinationReports?.length ||
-          data.ordinationCertificates?.length ||
-          data.nameTagsToOrder?.length || data.settingApartAssignItems?.length ||
-          data.pausedCanceledCallings?.length ||
-          data.myTasks?.length || data.ccItems?.length ||
-          data.stakeBusinessItems?.length;
+      const hasAnyItems = Array.from(REVIEW_SECTIONS.values()).some(key => data[key]?.length)
+        || data.pausedCanceledCallings?.length || data.ccItems?.length;
 
       if (!hasAnyItems) {
         html += '<div class="empty-state"><div class="icon">✨</div><p>You\'re all caught up!</p><p style="font-size:12px;color:#999;margin-top:8px">No pending items at this time</p></div>';
@@ -2726,6 +2799,7 @@
 
       if (renderTargetId === 'content') html += renderTourFooter();
       document.getElementById(renderTargetId).innerHTML = html;
+      showReviewFirst(data);
     }
 
     // A comment a stake clerk shared with the presidency (Calling Approvals col BA, 2026-11-22).
@@ -6829,6 +6903,12 @@
       if (DEMO_MODE) openDemoGuide();
     }
 
+    function assistantHelpLink() {
+      if (renderTargetId !== 'content' || p2ViewingTarget()) return '';
+      if (!DEMO_MODE && !(userData && (userData.isPresidency || userData.isClerk || userData.isExecSec))) return '';
+      return `<a class="tour-link" href="assistant.html${DEMO_MODE ? '#practice-' + DEMO_ROLE : ''}" target="_blank" rel="noopener noreferrer">AI assistant</a>`;
+    }
+
     // The strip at the bottom of every dashboard: reopen the welcome, practice, read the guide.
     // (Demos and the guide used to be reachable only from Admin Tools, which high councilors don't have.)
     function renderTourFooter() {
@@ -6838,6 +6918,7 @@
         ${DEMO_MODE ? '<button class="tour-link" onclick="openDemoGuide()">✅ Demo checklist</button>'
                     : `<button class="tour-link" onclick="window.open(location.pathname + '?demo=${demoRole}&tour=1', '_blank')">🎓 Practice in the demo</button>`}
         <button class="tour-link" onclick="window.open('pipeline.html', '_blank')">🗺️ How the pipeline works</button>
+        ${assistantHelpLink()}
       </div>`;
     }
 
@@ -8780,10 +8861,6 @@
       const s = settings || {};
       const opts = ['Immediately', 'Hourly', 'Daily', 'None'];
 
-      // Debug logging
-      console.log('Settings received:', settings);
-      console.log('primaryPref:', s.primaryPref, 'ccPref:', s.ccPref);
-
       let html = '<div class="section" id="settingsSection"><div class="section-header expanded"><div class="section-title">⚙️ Notification Settings</div><div class="section-meta">' + helpBtn('settings') + '</div></div>';
       html += '<div class="section-content expanded"><div class="section-inner">';
 
@@ -8807,6 +8884,8 @@
       html += '</div></div>';
 
       html += '</div></div></div>';
+      const assistantLink = assistantHelpLink();
+      if (assistantLink) html += '<div class="review-info">' + assistantLink + 'Set up dashboard links or practice with fictional tasks.</div>';
       return html;
     }
 

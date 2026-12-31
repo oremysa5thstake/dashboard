@@ -3,6 +3,11 @@
 
 # Include only GitHub Pages files
 !index.html
+!assistant.html
+!assistant.mjs
+!assistant-practice.mjs
+!assistant-cases.mjs
+!assistant-ui.mjs
 !manifest.json
 !form.html
 !boundary-maps.html

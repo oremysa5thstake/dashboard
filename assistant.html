@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1b3a5c">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>AI assistant · Stake dashboard</title>
+  <link rel="icon" href="icon-dashboard.svg" type="image/svg+xml">
+  <script type="module" src="assistant-ui.mjs"></script>
+  <style>
+    :root {
+      --paper:#f3f3f1; --surface:#fff; --ink:#1d2125; --body:#2b3138; --muted:#535f6c;
+      --line:#dfe3e7; --navy:#1b3a5c; --blue:#e8eef5; --field:#f6f7f8;
+      --green:#18603e; --mint:#e5f3ea; --amber:#7d4c00; --gold:#fcf3dd;
+      font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+      color:var(--ink); background:var(--paper);
+    }
+    * { box-sizing:border-box }
+    body { margin:0 }
+    [hidden] { display:none!important }
+    a { color:var(--navy); text-underline-offset:3px }
+    :focus-visible { outline:3px solid #3279b8; outline-offset:3px }
+    :focus:not(:focus-visible), h2:focus { outline:0 }
+    button,select,input,textarea { font:inherit; color:inherit }
+    button,select,summary { cursor:pointer }
+    h1,h2,h3,p,ul { margin:0 }
+    p + p { margin-top:8px }
+    h1 { font-size:clamp(25px,5vw,32px); line-height:1.18; font-weight:630; letter-spacing:-.75px }
+    h2 { font-size:22px; letter-spacing:-.45px; line-height:1.28; margin-bottom:8px }
+    h3 { font-size:16px; margin-bottom:4px }
+    .wrap { max-width:750px; margin:auto; padding:22px 16px 40px }
+    header { color:#fff; background:var(--navy); border-radius:15px 15px 0 0; padding:24px 28px; display:flex; align-items:center; gap:15px }
+    header svg { flex:none }
+    header p { font-size:13px; color:#e2ebf5; margin-bottom:3px }
+    nav { background:var(--surface); padding:0 12px; display:flex; border:1px solid var(--line); border-top:0; border-radius:0 0 14px 14px; margin-bottom:16px }
+    nav a { flex:1; text-align:center; text-decoration:none; color:var(--muted); font-size:15px; font-weight:570;
+      padding:14px 4px 11px; border-bottom:3px solid transparent }
+    nav a[aria-current=page],nav a:hover { color:var(--navy); border-color:var(--navy) }
+    main { display:grid; gap:14px; min-width:0 }
+    section { background:var(--surface); padding:24px 28px; border-radius:14px; border:1px solid var(--line); min-width:0 }
+    .muted,details,footer { font-size:14px; color:var(--muted) }
+    .overline { text-transform:uppercase; font-size:11px; font-weight:680; color:var(--navy); letter-spacing:1.35px; margin:0 0 6px }
+    .btn { border:1px solid var(--line); border-radius:9px; padding:11px 16px; background:var(--surface); min-height:45px; line-height:1.35;
+      font-size:15px; display:inline-flex; justify-content:center; align-items:center; font-weight:580; text-decoration:none; color:var(--body); gap:8px }
+    .btn:hover { background:var(--field); border-color:#bbc5d0 }
+    .primary { color:white; background:var(--navy); border-color:var(--navy) }
+    .primary:hover { background:#112b47 }
+    .actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:17px }
+    .link { background:none; padding:5px 0; border:none; color:var(--navy); font-size:14px; text-decoration:underline; text-underline-offset:3px }
+    .notice { border-radius:9px; padding:12px 15px; font-size:14px; color:var(--navy); background:var(--blue); margin-top:18px }
+    .notice strong { display:block; font-size:15px; margin-bottom:2px }
+    .caution { background:var(--gold); color:var(--amber) }
+    .success { background:var(--mint); color:var(--green) }
+    .rows { display:grid; margin-top:13px }
+    .rows a { display:flex; align-items:center; justify-content:space-between; padding:13px 0; gap:16px; text-decoration:none; font-size:15px; border-top:1px solid var(--line) }
+    .rows a:last-child { padding-bottom:0 }
+    .rows a:hover { text-decoration:underline }
+    .rows a:after { content:'→'; font-size:19px; line-height:1 }
+    select,textarea,input[type=text] { display:block; width:100%; font-size:16px; border:1px solid #b7c3cd; background:var(--surface); padding:10px; border-radius:8px; margin:6px 0 0; min-height:44px }
+    textarea { font-size:14px; resize:vertical; line-height:1.5; background:var(--field); overflow-wrap:anywhere }
+    summary { color:var(--navy); font-weight:550; padding:8px 0 }
+    details { margin-top:7px }
+    label,legend { color:var(--body); font-size:15px; font-weight:600 }
+    fieldset { border:0; padding:0; margin:18px 0 0; min-width:0 }
+    legend { padding:0; margin-bottom:7px }
+    .option { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; cursor:pointer; padding:11px 12px; margin-bottom:8px }
+    .option:has(:checked) { background:var(--blue); border-color:var(--navy) }
+    .option input { flex:none; width:17px; height:17px; margin:3px 0 0; accent-color:var(--navy) }
+    .option small { display:block; font-size:14px; font-weight:400; color:var(--muted); margin-top:1px }
+    .gap { margin-top:18px }
+    .split { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px }
+    .split h2 { margin:0 }
+    .pill { background:var(--gold); padding:4px 9px; border-radius:6px; font-size:12px; font-weight:650; color:var(--amber) }
+    .lines { list-style:none; padding:0 }
+    .lines li { margin-top:12px; padding:12px 0 0; border-top:1px solid var(--line); font-size:15px; overflow-wrap:anywhere }
+    .lines b { display:block; color:var(--navy); margin-bottom:3px }
+    #receiptText { white-space:pre-line; overflow-wrap:anywhere }
+    #status { margin:0 }
+    footer { padding:18px 5px; text-align:center }
+    @media (max-width:520px) {
+      .wrap { padding:10px 10px 24px }
+      header, section { padding:19px 16px }
+      header { gap:11px }
+      header svg { width:31px }
+      nav a { font-size:14px }
+      .actions .btn { flex:1 0 auto; max-width:100% }
+      .actions { gap:8px }
+      .option { padding:10px }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 6h24a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H18L8 36v-6a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5Z"/>
+      <path d="m13 18 5 5 10-11" stroke-width="2.7"/>
+    </svg>
+    <div><p>Orem YSA 5th Stake · Dashboard</p><h1>AI assistant</h1></div>
+  </header>
+  <nav aria-label="Assistant options">
+    <a id="linksTab" href="#links" aria-current="page">Dashboard links</a>
+    <a id="practiceTab" href="#practice">Practice with AI</a>
+  </nav>
+  <noscript>Enable JavaScript to set up your shortcuts or start a fictional practice session.</noscript>
+  <main>
+    <p id="status" role="status" tabindex="-1" class="notice" hidden></p>
+    <section id="openLink" hidden>
+      <div class="overline">Private review</div>
+      <h2 id="topic" tabindex="-1"></h2>
+      <p>Open this in the browser you normally use for your dashboard. Check your name at the top before acting.</p>
+      <div class="actions"><a class="btn primary" id="openDashboard">Open my dashboard →</a></div>
+      <p class="muted gap">Your assistant can give you this link. Only you can see what is waiting after signing in.</p>
+    </section>
+    <section id="setup" hidden>
+      <div class="overline">For your own dashboard</div>
+      <h2 tabindex="-1">Ask for the right link</h2>
+      <p>Copy these instructions into a chat with Dot, ChatGPT or Claude. Then ask, “What needs my attention on the stake dashboard?”</p>
+      <div class="actions">
+        <button class="btn primary" id="copyLinks">Copy instructions</button>
+        <a class="btn" href="#practice">Try fictional approvals</a>
+      </div>
+      <details>
+        <summary>See exactly what you’ll share</summary>
+        <textarea aria-label="Dashboard link instructions" id="linkText" readonly rows="8"></textarea>
+      </details>
+      <div class="notice">
+        <strong>Keep member information private</strong>
+        Your assistant gets public directions only. Open your dashboard yourself. Never share a personal sign-in link, screen, task count or member details with a personal assistant.
+      </div>
+    </section>
+    <section id="directory" hidden>
+      <h2>Review on your dashboard</h2>
+      <p class="muted">Choose a topic to go directly to your work in this browser.</p>
+      <div id="topics" class="rows"></div>
+    </section>
+    <section id="newPractice" hidden>
+      <div class="overline">Fictional records only</div>
+      <h2 tabindex="-1">Try a role</h2>
+      <p>Choose what to share in a practice chat. You’ll review any proposed changes here. Nothing affects your dashboard, a calendar or another person.</p>
+      <div class="gap">
+        <label for="role">Practice role</label>
+        <select id="role"></select>
+      </div>
+      <fieldset>
+        <legend>What may the assistant do?</legend>
+        <label class="option"><input type="radio" name="level" value="counts" checked><span>Summarize counts<small>Share the number of items in each category.</small></span></label>
+        <label class="option"><input type="radio" name="level" value="details"><span>Read fictional details<small>Include example names and tasks for this role.</small></span></label>
+        <label class="option"><input type="radio" name="level" value="propose"><span>Prepare changes for my review<small>Try approvals, appointment times or a clerk review. You decide on this page.</small></span></label>
+      </fieldset>
+      <div class="actions"><button id="start" class="btn primary">Start practice</button><span class="muted">15 minutes · This browser only</span></div>
+    </section>
+    <section id="exercise" hidden>
+      <div class="split"><div class="overline">Fictional practice</div><span class="pill" id="expiry"></span></div>
+      <div class="split"><h2 id="who" tabindex="-1"></h2><button id="stop" class="link">End practice</button></div>
+      <p id="scope" class="muted"></p>
+      <p class="notice" id="counts"></p>
+      <details id="showTasks"><summary>See the fictional work</summary><ul id="tasks" class="lines"></ul></details>
+    </section>
+    <section id="review" hidden>
+      <div class="overline">Human review · Practice only</div>
+      <h2 id="reviewTitle" tabindex="-1">Check the proposed changes</h2>
+      <p>Check each action and name against your request. Only confirm if every entry is right.</p>
+      <ul id="proposed" class="lines"></ul>
+      <p class="muted gap" id="reviewExpiry"></p>
+      <div class="actions"><button id="decline" class="btn">Decline</button><button id="confirm" class="btn primary">Confirm in practice</button></div>
+    </section>
+    <section id="receipt" hidden>
+      <div class="overline">Practice result</div>
+      <h2 id="receiptTitle" tabindex="-1"></h2>
+      <p id="receiptText" class="notice success"></p>
+      <div class="actions"><button class="btn" id="copyResult">Copy result for assistant</button></div>
+    </section>
+    <section id="chat" hidden>
+      <h2 id="chatTitle">Share your practice request</h2>
+      <p id="chatHelp"></p>
+      <div class="actions"><button class="btn primary" id="copyPractice">Copy practice request</button></div>
+      <details>
+        <summary>Read the request</summary>
+        <textarea aria-label="Practice instructions" id="requestText" readonly rows="9"></textarea>
+      </details>
+      <div id="reply" hidden>
+        <h3 class="gap">Review the reply</h3>
+        <p class="muted">Open the review link in this browser or paste just the code below. Never enter actual member details.</p>
+        <label for="draft" class="gap" style="display:block">Practice code or review link</label>
+        <input id="draft" type="text" maxlength="240" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <div class="actions"><button class="btn" id="preview">Preview changes</button><button id="example" class="link">Use an example reply</button></div>
+      </div>
+    </section>
+  </main>
+  <footer>Use your own browser for private work. <a href="pipeline.html#roles" rel="noreferrer">See role guide</a></footer>
+</div>
+</body>
+</html>
