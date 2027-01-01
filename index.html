@@ -271,6 +271,14 @@
     .assign-table th{text-align:left;padding:8px 10px;border-bottom:2px solid #eee;color:#666;font-size:11px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
     .assign-table td{padding:8px 10px;border-bottom:1px solid #f0f0f0;vertical-align:top}
     .assign-table tr:last-child td{border-bottom:none}
+    .assign-table .form-input:focus-visible{outline:2px solid #1b3a5c;outline-offset:2px}
+    .assign-table select[aria-busy=true]{opacity:1;color:#344054;-webkit-text-fill-color:#344054}
+    .assign-table .ward-time{display:none}
+    @media(max-width:600px){
+      .assign-table .ward-time{display:block;margin-top:3px;font-size:12px;color:#555}
+      .assign-table .meeting-time{display:none}
+      .assign-table tr>:first-child{position:sticky;left:0;z-index:1;min-width:96px;max-width:112px;background:white;overflow-wrap:anywhere}
+    }
     .ms-canceled-section{margin-top:18px;border-top:1px solid #ddd;padding-top:10px}
     .ms-canceled-header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fafafa;border-radius:8px;cursor:pointer;font-weight:600;color:#666;font-size:13px}
     .ms-canceled-header:hover{background:#f0f0f0}
@@ -1453,6 +1461,7 @@
         const t0 = performance.now();
         const r = await fetch(p2.url + '/rest/v1/rpc/' + (viewing ? 'act_enqueue_as' : 'act_enqueue'), {
           method: 'POST',
+          keepalive: action === 'setConducting' && params.mode === 'clear',
           headers: { apikey: p2.key, 'Content-Type': 'application/json' },
           body: JSON.stringify(Object.assign({ p_slack_id: getActorUserId(), p_token: token,
                                  p_action: action, p_params: params || {} }, viewing ? { p_target: viewing } : {}))
@@ -1486,17 +1495,20 @@
       }
     }
 
-    // The small panel reads, from the stored `panels` payload rather than five Apps Script calls.
-    // Cached for the session: they are built by the background warm, so re-fetching on every
-    // panel open would gain nothing.
-    let _panelCache = null, _panelCacheAt = 0;
+    // Omit the name to read related panels from the same snapshot. An older response
+    // must not put a previous conductor back into the cache after a save was verified.
+    let _panelCache = null, _panelCacheAt = 0, _panelRead = 0;
     async function getPanel(name) {
       try {
-        if (!_panelCache || Date.now() - _panelCacheAt > 60000) {
-          const d = await loadUiPayloadFromPostgres('panels', 900);
-          if (d) { _panelCache = d; _panelCacheAt = Date.now(); }
+        let panels = _panelCache;
+        if (!panels || Date.now() - _panelCacheAt > 60000) {
+          const read = ++_panelRead, viewer = userId;
+          panels = await loadUiPayloadFromPostgres('panels', 900);
+          if (userId !== viewer) return null;
+          if (panels && read === _panelRead) { _panelCache = panels; _panelCacheAt = Date.now(); }
         }
-        const v = (_panelCache && _panelCache[name]) || null;
+        if (!name) return panels;
+        const v = (panels && panels[name]) || null;
         // The router adds success:true to every response; a stored panel may not carry it, and a
         // caller checking res.success would then treat a good panel as a failure.
         return v ? Object.assign({ success: true }, v) : null;
@@ -1817,12 +1829,13 @@
     // ── Stake Business — all wards (clerks, secretaries; the stake presidency since 0206) ─────
     // Every ward's high-councilor panel in one section (sb_summary_all, 0164: the same computation
     // as hc_sb_status, run per ward). One <details> per ward so eight wards stay scannable.
-    let _sbAll = null;
+    let _sbAll = null, _sbAllRead = 0;
     async function loadSbSummaryAll() {
+      const read = ++_sbAllRead, viewer = userId;
       if (!(userData && (userData.isClerk || userData.isExecSec || userData.isPresidency)) || p2ViewingTarget()) { _sbAll = null; fillSbSummaryAll(); return; }
       if (DEMO_MODE) { _sbAll = demoSbSummaryAll(); fillSbSummaryAll(); return; }
       const d = await writeToPostgres('sb_summary_all', {});
-      if (d && d.success) { _sbAll = d; fillSbSummaryAll(); }
+      if (read === _sbAllRead && viewer === userId && d && d.success) { _sbAll = d; fillSbSummaryAll(); }
     }
     function _sbAllOpen() { try { return localStorage.getItem('sbAllCollapsed') !== '1'; } catch (e) { return true; } }
     function toggleSbAll() { try { localStorage.setItem('sbAllCollapsed', _sbAllOpen() ? '1' : '0'); } catch (e) {} fillSbSummaryAll(); }
@@ -1838,11 +1851,15 @@
         const agenda = (w.agenda || []).map(a => `<li>${a.action === 'Release' ? '👋 Release' : '✋ ' + esc(a.action)} — <strong>${esc(a.member)}</strong>, ${esc(a.calling)}${a.where === 'Stake' ? ' <span style="color:#666">(stake-wide)</span>' : ''}${a.action === 'Sustain & Ordain' ? hpAlreadyBtn('', a.member, a.calling) : ''}</li>`).join('');
         const pipe = (w.pipeline || []).map(p => `<li>${icon(p.kind)} <strong>${esc(p.member)}</strong> — ${esc(p.calling)}<div style="color:#555;font-size:12px;margin-left:22px;">${esc(p.waiting)}</div></li>`).join('');
         const nA = (w.agenda || []).length, nP = (w.pipeline || []).length;
-        const conducting = w.conducting && !/^(n\/a|)$/i.test(w.conducting) ? w.conducting : 'not set yet';
+        const pending = _conductingPending.get(conductingKey(w.sunday, w.ward));
+        const saving = pending && pending.until > Date.now();
+        if (saving) pollConducting();
+        const conducting = saving ? pending.value + ' · Saving…' : w.conducting || 'not set yet';
+        const reason = saving || /N\/A is conducting/i.test(w.reason || '') ? '' : w.reason;
         return `<details class="sb-all-ward" ${nA ? 'open' : ''}>
           <summary><strong>${esc(w.ward)}</strong> <span style="color:#666">· ${esc(w.sundayLabel)} · 🎤 ${esc(conducting)} · ${nA} on the agenda · ${nP} in the pipeline</span></summary>
           <div style="padding:4px 0 6px 18px;">
-            <div class="item-meta" style="margin-bottom:4px;">High councilor: <strong>${esc(w.hc || '')}</strong>${w.reason ? ' — ' + esc(w.reason) : ''}</div>
+            <div class="item-meta" style="margin-bottom:4px;">High councilor: <strong>${esc(w.hc || '')}</strong>${reason ? ' — ' + esc(reason) : ''}</div>
             ${w.coveredBy ? `<div class="item-meta">This week’s Ward HC: <strong>${esc(w.coveredBy)}</strong></div>` : ''}
             ${w.notes ? `<div class="item-meta" style="font-style:italic;">📝 ${esc(w.notes)}</div>` : ''}
             <div style="font-weight:600;margin:8px 0 2px;">On the agenda</div>
@@ -5631,6 +5648,7 @@
     }
 
     function renderAssignmentsSection() {
+      _assignmentsLoaded = false;
       let html = '<div class="section"><div class="section-header" onclick="toggleAssignments()"><div class="section-title">🗓️ Stake Business Assignments</div><div class="section-meta">' + helpBtn('assignments') + '<span class="chevron">▼</span></div></div>';
       html += '<div class="section-content" id="section-assignments"><div class="section-inner" id="assignmentsBody">';
       html += '<div class="item-meta">Loading…</div>';
@@ -5643,35 +5661,125 @@
       if (!_assignmentsLoaded) { _assignmentsLoaded = true; loadAssignments(); }
     }
 
-    // After a queued change the database has not caught up for ~10s; re-read once it has, and
-    // keep the optimistic row on screen until then.
-    function reloadAssignmentsSoon(ms) {
-      setTimeout(() => { _panelCache = null; loadAssignments(); }, ms || 14000);
+    // A queue receipt precedes the sheet write. Keep the pending choice separate from
+    // the server rows, so an optimistic value can never verify its own save. Only N/A
+    // survives a tab refresh. Never put a person's name into this storage.
+    const _conductingPending = new Map();
+    const _clearStorageKey = 'sbPendingClears_v1';
+    let _conductingTimer = null, _assignmentsRead = 0;
+    try {
+      for (const [key, until] of JSON.parse(sessionStorage.getItem(_clearStorageKey) || '[]')) {
+        if (until > Date.now()) _conductingPending.set(key, { value: 'N/A', until, accepted: true });
+      }
+    } catch (e) {}
+    function conductingKey(sunday, ward) {
+      return JSON.stringify([getActorUserId(), userId, sunday, ward]);
+    }
+    function storePendingClears() {
+      const entries = [];
+      _conductingPending.forEach((p, key) => {
+        if (p.value === 'N/A' && p.until > Date.now()) entries.push([key, p.until]);
+      });
+      try {
+        if (entries.length) sessionStorage.setItem(_clearStorageKey, JSON.stringify(entries));
+        else sessionStorage.removeItem(_clearStorageKey);
+      } catch (e) {}
+    }
+    function pollConducting() {
+      if (_conductingTimer) return;
+      _conductingTimer = setTimeout(() => {
+        _conductingTimer = null;
+        _panelCache = null;
+        loadAssignments(true);
+      }, 7000);
     }
 
-    async function loadAssignments() {
-      const box = document.getElementById('assignmentsBody');
+    // The separate Restore standing assignments action needs a single fresh read.
+    function reloadAssignmentsSoon() {
+      setTimeout(() => { _panelCache = null; loadAssignments(); }, 14000);
+    }
+
+    async function loadAssignments(poll = false) {
+      const box = _panelEl('assignmentsBody');
       if (!box) return;
+      const seq = ++_assignmentsRead, viewer = userId;
+      const current = () => seq === _assignmentsRead && viewer === userId && box === _panelEl('assignmentsBody');
       try {
-        // Phase 2: both come from panels_for (0102) — Apps Script only if Postgres is unavailable.
+        // Both fields are part of the same panels payload. Fetch it once per read.
+        const panels = await getPanel();
+        if (!current()) return;
         const [d, cand] = await Promise.all([
-          (async () => (await getPanel('sbAssignments')) || performAction('getStakeBusinessAssignments', {}))(),
-          _conductingCandidates ? Promise.resolve(_conductingCandidates)
-            : (async () => (await getPanel('conductingCandidates')) || performAction('conductingCandidates', {}))()
+          (panels && panels.sbAssignments) || performAction('getStakeBusinessAssignments', {}),
+          (panels && panels.conductingCandidates) || performAction('conductingCandidates', {})
         ]);
-        if (!d || !d.success) throw new Error((d && d.error) || 'Could not load assignments');
-        if (cand && cand.success) _conductingCandidates = cand;
-        box.innerHTML = renderAssignmentsBody(d);
+        if (!current()) return;
+        if (!d || d.success === false || !Array.isArray(d.rows)) throw new Error((d && d.error) || 'Could not load assignments');
+        _conductingCandidates = cand && cand.success !== false ? cand : null;
+        const sunday = d.sundayYMD || (_conductingCandidates && _conductingCandidates.sunday);
+        const changed = [];
+        const rows = (d.rows || []).map(raw => {
+          const key = conductingKey(sunday, raw.ward), pending = _conductingPending.get(key);
+          const r = { ...raw };
+          if (pending) {
+            changed.push(r);
+            const matches = raw.conducting === pending.value && (pending.value !== 'N/A' || !raw.availabilityCheck);
+            if (pending.accepted && matches) {
+              _conductingPending.delete(key);
+              if (pending.value === 'N/A') showToast(raw.ward + ' · Conducting saved as N/A', 'success');
+            } else if (Date.now() >= pending.until) {
+              _conductingPending.delete(key);
+              showToast('Could not verify the change for ' + raw.ward + '. Showing the latest saved value. Check before retrying.', 'error');
+            } else {
+              r.saving = true;
+              r.conducting = pending.value;
+              pollConducting();
+            }
+          }
+          if (r.conducting === 'N/A') r.availabilityCheck = '';
+          return r;
+        });
+        // Poll only the changed cells. Leave an unfinished note or person pick in another row alone.
+        const sameRows = _assignmentsData.sundayYMD === sunday && rows.length === _assignmentsData.rows.length
+          && rows.every((r, i) => r.row === _assignmentsData.rows[i].row && r.ward === _assignmentsData.rows[i].ward);
+        if (poll && sameRows && changed.length && changed.every(r => _panelEl('conducting_' + r.row))) {
+          changed.forEach(r => {
+            const old = _assignmentsData.rows.find(x => x.row === r.row);
+            Object.assign(old, { conducting: r.conducting, availabilityCheck: r.availabilityCheck, saving: r.saving });
+            paintConducting(old);
+          });
+        } else {
+          box.innerHTML = renderAssignmentsBody({ ...d, sundayYMD: sunday, rows });
+        }
+        if (changed.some(r => !r.saving)) {
+          storePendingClears();
+          // The all-wards summary is a separate read. Don't leave it saying "Saving…"
+          // if that request is temporarily unavailable.
+          for (const w of (_sbAll && _sbAll.wards) || []) {
+            const saved = changed.find(r => !r.saving && r.ward === w.ward && w.sunday === sunday);
+            if (saved && w.conducting !== saved.conducting) { w.conducting = saved.conducting; w.reason = ''; }
+          }
+          fillSbSummaryAll();
+          loadSbSummaryAll();
+        }
       } catch (e) {
-        box.innerHTML = '<div class="item-meta">Couldn\'t load the assignments: ' + escapeHtmlDisplay(e.message) + '</div>';
+        if (!current()) return;
+        if (poll && [..._conductingPending.values()].some(p => p.until > Date.now())) { pollConducting(); return; }
+        _assignmentsLoaded = false;
+        box.innerHTML = '<div class="item-meta">Couldn’t load the assignments. ' + escapeHtmlDisplay(e.message) + ' <button class="btn btn-secondary btn-sm" onclick="loadAssignments()">Retry</button></div>';
       }
+    }
+
+    function paintConducting(r) {
+      const cell = _panelEl('conducting_' + r.row + '_cell'), check = _panelEl('conducting_' + r.row + '_check');
+      if (cell) cell.innerHTML = conductingCell(r);
+      if (check) check.textContent = r.availabilityCheck || '—';
     }
 
     function renderAssignmentsBody(d) {
       _assignmentsData = d;
       const rows = d.rows || [];
       const anyShuffled = rows.some(r => r.shuffled);
-      let h = '<div class="item-meta" style="margin-bottom:10px;">Conducting assignments for <b>' + escapeHtmlDisplay(d.sunday) + '</b>. Edit a name to change who is asked on ' + askDay() + '. To change where or when a ward meets, use <b>Sheet Views → SB Assignments</b>.</div>';
+      let h = '<div class="item-meta" style="margin-bottom:10px;">Conducting assignments for <b>' + escapeHtmlDisplay(d.sunday) + '</b>. Choose <b>N/A</b> to clear conducting for this Sunday. It saves automatically. Edit Ward HC or Backup HC to change who is asked on ' + askDay() + '. To change where or when a ward meets, use <b>Sheet Views → SB Assignments</b>.</div>';
 
       if (anyShuffled) {
         h += '<div class="item" style="border-left:3px solid #856404;">'
@@ -5680,19 +5788,19 @@
       }
 
       h += '<div style="overflow-x:auto;"><table class="assign-table"><thead><tr>'
-        + '<th>Ward</th><th>Meeting</th><th>Conducting</th><th>Ward HC</th><th>Backup HC</th><th>Checked</th><th>Notes</th>'
+        + '<th>Ward</th><th class="meeting-time">Meeting</th><th>Conducting</th><th>Ward HC</th><th>Backup HC</th><th>Checked</th><th>Notes</th>'
         + '</tr></thead><tbody>';
 
       rows.forEach(r => {
         const awayTag = ' <span style="color:#b42318;font-size:11px;white-space:nowrap;">(away)</span>';
         h += '<tr>'
-          + '<td><b>' + escapeHtmlDisplay(r.ward) + '</b><div class="item-meta" style="font-size:11px;">' + escapeHtmlDisplay(r.building) + (r.room ? ' · ' + escapeHtmlDisplay(r.room) : '') + '</div></td>'
-          + '<td style="white-space:nowrap;">' + escapeHtmlDisplay(r.meeting) + '</td>'
-          + '<td>' + conductingCell(r) + '</td>'
+          + '<td><b>' + escapeHtmlDisplay(r.ward) + '</b><span class="ward-time">' + escapeHtmlDisplay(r.meeting) + '</span><div class="item-meta" style="font-size:11px;">' + escapeHtmlDisplay(r.building) + (r.room ? ' · ' + escapeHtmlDisplay(r.room) : '') + '</div></td>'
+          + '<td class="meeting-time" style="white-space:nowrap;">' + escapeHtmlDisplay(r.meeting) + '</td>'
+          + '<td id="conducting_' + r.row + '_cell">' + conductingCell(r) + '</td>'
           + '<td>' + assignHcSelect(r.row, 'wardHC', r.wardHC) + (r.wardHCAway ? awayTag : '')
             + (r.shuffled ? '<div class="item-meta" style="font-size:11px;">normally ' + escapeHtmlDisplay(r.normalWardHC) + '</div>' : '') + '</td>'
           + '<td>' + assignHcSelect(r.row, 'backupHC', r.backupHC) + (r.backupHCAway ? awayTag : '') + '</td>'
-          + '<td style="white-space:nowrap;font-size:12px;color:#888;">' + escapeHtmlDisplay(r.availabilityCheck || '—') + '</td>'
+          + '<td id="conducting_' + r.row + '_check" style="white-space:nowrap;font-size:12px;color:#888;">' + escapeHtmlDisplay(r.availabilityCheck || '—') + '</td>'
           + '<td>' + assignCell(r.row, 'notes', r.notes, true) + '</td>'
           + '</tr>';
       });
@@ -5729,8 +5837,8 @@
       // since left the high council — otherwise opening the menu silently changes the value.
       const known = people.some(p => p.name === cur) || CONDUCTING_LITERALS.indexOf(cur) !== -1;
 
-      let h = '<select id="' + id + '" class="form-input" style="font-size:13px;padding:5px 7px;min-width:150px;"'
-            + ' onchange="onConductingPick(' + r.row + ')">';
+      let h = '<select id="' + id + '" aria-label="Conducting for ' + escapeHtmlDisplay(r.ward) + '" class="form-input" style="font-size:13px;padding:5px 7px;min-width:150px;"'
+            + (r.saving ? ' disabled aria-busy="true"' : '') + ' onchange="onConductingPick(' + r.row + ')">';
       h += '<option value=""' + (cur ? '' : ' selected') + '>—</option>';
       if (cur && !known) h += '<option value="' + escapeHtmlDisplay(cur) + '" selected>' + escapeHtmlDisplay(cur) + '</option>';
       CONDUCTING_LITERALS.forEach(v => {
@@ -5748,61 +5856,65 @@
         h += '</optgroup>';
       });
       h += '</select>';
-      h += '<div id="' + id + '_actions" style="margin-top:5px;"></div>';
+      h += '<div id="' + id + '_actions" role="status" class="item-meta" style="margin-top:5px;">' + (r.saving ? 'Saving…' : '') + '</div>';
       return h;
     }
 
     function onConductingPick(row) {
-      const sel = document.getElementById('conducting_' + row);
-      const box = document.getElementById('conducting_' + row + '_actions');
-      if (!sel || !box) return;
+      const sel = _panelEl('conducting_' + row);
+      const box = _panelEl('conducting_' + row + '_actions');
+      if (!sel || !box || sel.disabled) return;
       const opt = sel.options[sel.selectedIndex];
-      const personId = opt ? (opt.getAttribute('data-id') || '') : '';
-      const name = sel.value;
-      if (!name) { box.innerHTML = ''; return; }
+      const personId = opt && opt.getAttribute('data-id');
+      if (!sel.value) { box.innerHTML = ''; return; }
+      if (!personId && sel.value === 'N/A') return setConducting(row, 'clear');
 
-      // A literal like "N/A" is a state, not somebody who can be asked to confirm.
       let h = '';
       if (personId) {
-        h += '<button class="btn btn-primary btn-sm" onclick="setConducting(' + row + ', \'request\', this)">Ask to confirm</button> ';
+        h += '<button class="btn btn-primary btn-sm" onclick="setConducting(' + row + ', \'request\')">Ask to confirm</button> ';
       }
-      h += '<button class="btn btn-secondary btn-sm" onclick="setConducting(' + row + ', \'confirm\', this)">Mark confirmed</button>';
+      h += '<button class="btn btn-secondary btn-sm" onclick="setConducting(' + row + ', \'confirm\')">' + (personId ? 'Mark confirmed' : 'Save status') + '</button>';
       box.innerHTML = h;
     }
 
-    async function setConducting(row, mode, btn) {
-      const sel = document.getElementById('conducting_' + row);
-      const box = document.getElementById('conducting_' + row + '_actions');
-      if (!sel) return;
+    async function setConducting(row, mode) {
+      const sel = _panelEl('conducting_' + row);
+      const r = _assignmentsData.rows.find(x => x.row === row);
+      if (!sel || sel.disabled || !r || !r.ward) return;
       const opt = sel.options[sel.selectedIndex];
       const personId = opt ? (opt.getAttribute('data-id') || '') : '';
-      const ward = (_assignmentsData.rows.find(x => x.row === row) || {}).ward;
-      if (!ward) return;
-
-      if (btn) { btn.disabled = true; btn.textContent = mode === 'request' ? 'Asking…' : 'Saving…'; }
+      const ward = r.ward, sunday = _assignmentsData.sundayYMD, name = sel.value;
+      const key = conductingKey(sunday, ward);
+      if (_conductingPending.has(key)) return;
+      if (!sunday) {
+        paintConducting(r);
+        showToast('Could not verify the assignment date. Refresh before editing.', 'error');
+        return;
+      }
+      const previous = { conducting: r.conducting, availabilityCheck: r.availabilityCheck, saving: false };
+      const pending = { value: mode === 'request' ? 'Confirming' : name, until: Date.now() + 120000 };
+      _conductingPending.set(key, pending);
+      storePendingClears();
+      paintConducting({ ...r, conducting: pending.value, saving: true, availabilityCheck: mode === 'clear' ? '' : r.availabilityCheck });
+      fillSbSummaryAll();
       setSyncing(true);
       try {
-        const d = await performAction('setConducting', { ward: ward, mode: mode, personId: personId, name: sel.value });
+        const d = await performAction('setConducting', { ward, mode, personId, name, sunday });
         if (!d || !d.success) throw new Error((d && d.error) || 'Could not save');
-        const who = d.person || (opt ? opt.textContent.trim() : sel.value);
-        let msg = mode === 'request' ? 'Asked ' + who + ' to confirm' : who + ' recorded as conducting';
-        if (d.closedTasks) msg += ' · closed ' + d.closedTasks + ' open item' + (d.closedTasks === 1 ? '' : 's');
-        showToast(msg, 'success');
-        if (box) box.innerHTML = '';
-        _assignmentsLoaded = true;
-        if (d.queued) {
-          // Queued in Postgres: show the change now; the sheet and database follow in ~10s.
-          const rr = (_assignmentsData.rows || []).find(x => x.row === row);
-          if (rr) rr.conducting = mode === 'request' ? 'Confirming' : who;
-          const body = document.getElementById('assignmentsBody');
-          if (body) body.innerHTML = renderAssignmentsBody(_assignmentsData);
-          reloadAssignmentsSoon();
-        } else {
-          await loadAssignments();
-        }
+        pending.accepted = true;
+        _panelCache = null;
+        if (key !== conductingKey(_assignmentsData.sundayYMD, ward)) return;
+        if (mode === 'request') showToast(d.queued ? 'Request queued for ' + name : 'Asked ' + name + ' to confirm', 'success');
+        if (d.queued) pollConducting();
+        else await loadAssignments(true);
       } catch (e) {
-        showToast('Error: ' + e.message, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = mode === 'request' ? 'Ask to confirm' : 'Mark confirmed'; }
+        _conductingPending.delete(key);
+        storePendingClears();
+        if (key !== conductingKey(_assignmentsData.sundayYMD, ward)) return;
+        const current = _assignmentsData.rows.find(x => x.ward === ward);
+        if (current) paintConducting(Object.assign(current, previous));
+        fillSbSummaryAll();
+        showToast('Could not save ' + ward + '. ' + e.message, 'error');
       } finally { setSyncing(false); }
     }
 
@@ -6306,6 +6418,7 @@
         title: 'Stake Business Assignments',
         get body() { return '<p>The conducting assignments sheet, editable here so you don\'t have to open Sheets. Visible to stake clerks, executive secretaries and the Stake Presidency.</p>' +
           '<ul>' +
+          '<li>Under <b>Conducting</b>, pick a person to ask or confirm. Choose <b>N/A</b> to clear this Sunday’s conductor and close that ward’s open availability and replacement tasks. It saves automatically. Wait for “Saving…” to disappear.</li>' +
           '<li><b>Ward HC / Backup HC:</b> Who gets asked on ' + askDay() + ' to conduct that ward\'s stake business. Edit a name and it saves as soon as you tab away.</li>' +
           '<li><b>(away):</b> That person recorded time off covering this Sunday. The ' + askDay() + ' check skips them and asks the backup instead.</li>' +
           '<li><b>↺ Restore standing assignments:</b> Copies the standing Ward HC / Backup HC columns back over the current ones — use after a third-Sunday speaking shuffle.</li>' +

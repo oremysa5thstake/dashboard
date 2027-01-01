@@ -855,10 +855,14 @@ function pendingEdits() {
     return live;
   } catch (e) { return {}; }
 }
-function rememberPendingEdit(grid, rowKey, field, value) {
+function rememberPendingEdit(grid, rowKey, field, value, params) {
   try {
     const p = pendingEdits();
-    p[grid + '\u0001' + rowKey + '\u0001' + field] = { value: value, at: Date.now() };
+    const entry = { value: value, at: Date.now() };
+    if (grid === 'assignments' && field === 'conducting') {
+      Object.assign(entry, { user: USER_ID, ward: params.ward, sunday: params.sunday });
+    }
+    p[grid + '\u0001' + rowKey + '\u0001' + field] = entry;
     localStorage.setItem(PENDING_KEY, JSON.stringify(p));
   } catch (e) {}
 }
@@ -878,7 +882,13 @@ function applyPendingEdits(rows, grid, keyField) {
   keys.forEach(k => {
     const [, rowKey, field] = k.split('\u0001');
     const r = byKey[rowKey];
-    if (r) r[field] = p[k].value;
+    if (!r) return;
+    if (grid === 'assignments' && field === 'conducting') {
+      if (p[k].user !== USER_ID || p[k].ward !== r.ward || p[k].sunday !== r.assignmentSunday) return;
+      if (r[field] === p[k].value) { forgetPendingEdit(grid, rowKey, field); return; }
+      if (p[k].value === 'N/A') r.availabilityCheck = '';
+    }
+    r[field] = p[k].value;
   });
 }
 
@@ -889,12 +899,13 @@ async function queueGridEdit(params, action) {
     if (!token || !USER_ID) return false;
     const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/act_enqueue', {
       method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      keepalive: action === 'updateStakeBusinessAssignment' && params.field === 'conducting' && params.value === 'N/A',
       body: JSON.stringify({ p_slack_id: USER_ID, p_token: token, p_action: action || 'updateGridCell', p_params: params })
     });
     if (!r.ok) return false;
     const j = await r.json();
     if (j && j.queued && params.field !== undefined && params.rowKey !== undefined) {
-      rememberPendingEdit(params.grid || (action === 'sbUpdateCell' ? 'business' : ''), params.rowKey, params.field, params.value);
+      rememberPendingEdit(params.grid || (action === 'sbUpdateCell' ? 'business' : ''), params.rowKey, params.field, params.value, params);
     }
     if (j && j.queued) savePillKick();
     return !!(j && j.queued);
@@ -1205,6 +1216,9 @@ async function saveAssignmentCell(cell) {
   const el = cell.getElement();
   if (DEMO) { toast('Demo — the change is not saved anywhere'); return; }
   const value = cell.getValue() == null ? '' : String(cell.getValue()).trim();
+  if (field === 'conducting' && value === 'N/A' && !row.assignmentSunday) {
+    setQuietly(cell, before); toast('Could not verify the Sunday. Refresh before clearing conducting.', 'err'); return;
+  }
   if (field === 'meeting' && value && !/^\d{1,2}:\d{2}\s*([ap]\.?m\.?)?$/i.test(value)) {
     setQuietly(cell, before); toast('Meeting time should look like 5:30 PM', 'err'); return;
   }
@@ -1212,9 +1226,15 @@ async function saveAssignmentCell(cell) {
   const _t0 = performance.now();
   try {
     const params = { grid: 'assignments', rowKey: String(row.row), row: String(row.row), field: field, value: value };
+    if (field === 'conducting') Object.assign(params, { ward: row.ward, sunday: row.assignmentSunday });
     if (!(await queueGridEdit(params, 'updateStakeBusinessAssignment'))) {
       const d = await apiJson(API_URL + '?' + new URLSearchParams(Object.assign({ action: 'updateStakeBusinessAssignment', userId: USER_ID }, params)).toString());
       if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
+      forgetPendingEdit('assignments', params.rowKey, field);
+    }
+    if (field === 'conducting' && value === 'N/A' && row.conducting === value) {
+      const checked = cell.getRow().getCell('availabilityCheck');
+      if (checked) setQuietly(checked, '');
     }
     markGridsStale();
     if (el) { el.style.outline = '2px solid #4caf50'; setTimeout(() => { el.style.outline = ''; }, 900); }
@@ -1314,6 +1334,7 @@ function sheetsPerf(act, ms) {
 /** Rows whose ward is in a combined meeting this coming Sunday: their place and time are that meeting's. */
 function markCombinedRows(p) {
   const sunday = p.conductingCandidates && p.conductingCandidates.sunday;
+  p.sbAssignments.sundayYMD = sunday;
   const b = ((p.sbBlockouts && p.sbBlockouts.blockouts) || []).find(x => x.date === sunday && x.kind === 'combined');
   const wards = [].concat(...((b && b.meetings) || []).map(m => m.wards || []));
   (p.sbAssignments.rows || []).forEach(r => { r.combined = wards.indexOf(r.ward) !== -1; });
@@ -2050,6 +2071,7 @@ const TAB_HELP = {
   assignments: { title: 'Stake Business Assignments', body:
     '<p>One row per ward — the <b>Stake Business Assignments</b> sheet: where and when it meets, who conducts its stake business, and its ward and backup high councilors.</p>'
     + '<ul><li>Click a cell to edit; it saves at once. Setting <b>Conducting</b> to a person closes that ward’s open availability tasks.</li>'
+    + '<li>Choose <b>N/A</b> to clear this Sunday’s conductor, check date and open availability or replacement tasks. The ward and backup high councilors stay assigned.</li>'
     + '<li><b>When a ward’s schedule changes</b>, change its Building, Room or Sacrament meeting here, once its last Sunday on the old schedule is over. The Stake Business document prints them in its table and at the top of each ward’s page, and they also decide the last moment a calling can still be added for that Sunday.</li>'
     + '<li>In the week of a <b>combined Sunday</b> those three columns show the combined meeting, in <i>italic</i>. A change made that week is kept as the ward’s usual schedule and appears on Monday. The combined meeting itself is changed under Stake Business blockout dates on the dashboard.</li>'
     + '<li><b>Standing</b> Ward / Backup HC are the usual assignments. Every Monday they are copied back into this week’s columns, so a one-week swap only needs this week’s column.</li>'
@@ -2579,6 +2601,10 @@ async function load() {
       }
       if (!d || d.success === false) throw new Error((d && d.error) || 'refused');
       rows = d.rows || [];
+      if (tab === 'assignments') rows.forEach(r => {
+        r.assignmentSunday = d.sundayYMD || '';
+        if (r.conducting === 'N/A') r.availabilityCheck = '';
+      });
       today = d.today || new Date().toISOString().slice(0, 10);
     } else {
       rows = await sbSelect(spec.view, 'select=*&order=' + spec.order);
